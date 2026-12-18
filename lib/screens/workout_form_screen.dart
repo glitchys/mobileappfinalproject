@@ -100,6 +100,14 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
       onCalendar: isEditing ? widget.workout!.onCalendar : false,
     );
 
+    if (repository.userId.isEmpty) {
+      setState(() {
+        isSaving = false;
+        message = 'You are not signed in.';
+      });
+      return;
+    }
+
     try {
       if (isEditing) {
         await repository.updateWorkout(workout);
@@ -110,7 +118,7 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
     } catch (error) {
       setState(() {
         isSaving = false;
-        message = 'Could not save.\n$error';
+        message = describeError(error);
       });
     }
   }

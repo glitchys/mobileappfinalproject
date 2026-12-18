@@ -45,7 +45,7 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
     } catch (error) {
       setState(() {
         isLoading = false;
-        message = 'Could not load your workouts.\n$error';
+        message = 'Could not load your workouts.\n${describeError(error)}';
       });
     }
   }
@@ -73,13 +73,28 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
   }
 
   Future<void> toggleDone(Workout workout) async {
-    if (workout.isCompleted) {
+    bool wasCompleted = workout.isCompleted;
+
+    if (wasCompleted) {
       workout.markNotCompleted();
     } else {
       workout.markCompleted();
     }
 
-    await repository.updateWorkout(workout);
+    setState(() => message = '');
+
+    try {
+      await repository.updateWorkout(workout);
+    } catch (error) {
+      if (wasCompleted) {
+        workout.markCompleted();
+      } else {
+        workout.markNotCompleted();
+      }
+      setState(() => message = describeError(error));
+      return;
+    }
+
     loadWorkouts();
   }
 
@@ -113,7 +128,12 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
     );
 
     if (agreed == true) {
-      await repository.deleteWorkout(workout.id);
+      try {
+        await repository.deleteWorkout(workout.id);
+      } catch (error) {
+        setState(() => message = describeError(error));
+        return;
+      }
       loadWorkouts();
     }
   }

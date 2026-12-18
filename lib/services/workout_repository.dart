@@ -7,6 +7,8 @@ class WorkoutRepository {
 
   final String userId;
 
+  static const Duration waitLimit = Duration(seconds: 15);
+
   CollectionReference<Map<String, dynamic>> getCollection() {
     return FirebaseFirestore.instance
         .collection('users')
@@ -15,7 +17,7 @@ class WorkoutRepository {
   }
 
   Future<List<Workout>> getWorkouts() async {
-    QuerySnapshot<Map<String, dynamic>> snapshot = await getCollection().get();
+    QuerySnapshot<Map<String, dynamic>> snapshot = await getCollection().get().timeout(waitLimit);
 
     List<Workout> workouts = [];
     for (int i = 0; i < snapshot.docs.length; i++) {
@@ -34,14 +36,17 @@ class WorkoutRepository {
   }
 
   Future<void> addWorkout(Workout workout) async {
-    await getCollection().add(workout.toMap());
+    await getCollection().add(workout.toMap()).timeout(waitLimit);
   }
 
   Future<void> updateWorkout(Workout workout) async {
-    await getCollection().doc(workout.id).update(workout.toMap());
+    await getCollection()
+        .doc(workout.id)
+        .update(workout.toMap())
+        .timeout(waitLimit);
   }
 
   Future<void> deleteWorkout(String workoutId) async {
-    await getCollection().doc(workoutId).delete();
+    await getCollection().doc(workoutId).delete().timeout(waitLimit);
   }
 }

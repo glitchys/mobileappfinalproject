@@ -1,3 +1,5 @@
+import 'dart:async';
+
 const List<String> monthNames = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -24,4 +26,11 @@ String formatDateTime(DateTime date) {
 
 bool isSameDay(DateTime a, DateTime b) {
   return a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+String describeError(Object error) {
+  if (error is TimeoutException) {
+    return 'Could not reach the database. Check your internet and the Firestore rules.';
+  }
+  return '$error';
 }
