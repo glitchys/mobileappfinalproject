@@ -1,30 +1,40 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
-
 import 'schedule_item.dart';
 
-enum Intensity { light, moderate, hard }
+const List<String> intensityOptions = ['Light', 'Moderate', 'Hard'];
 
 class Workout extends ScheduleItem {
-  const Workout({
-    required super.id,
+  Workout({
+    required String id,
     required this.name,
-    this.muscleGroup = '',
-    this.notes = '',
-    this.scheduledFor,
-    this.durationMinutes = 60,
-    this.intensity = Intensity.moderate,
-    this.isCompleted = false,
-    this.onCalendar = false,
-  });
+    required this.muscleGroup,
+    required this.notes,
+    required this.scheduledFor,
+    required this.durationMinutes,
+    required this.intensity,
+    required bool isCompleted,
+    required this.onCalendar,
+  })  : _isCompleted = isCompleted,
+        super(id: id);
 
   final String name;
   final String muscleGroup;
   final String notes;
   final DateTime? scheduledFor;
   final int durationMinutes;
-  final Intensity intensity;
-  final bool isCompleted;
+  final String intensity;
   final bool onCalendar;
+
+  bool _isCompleted;
+
+  bool get isCompleted => _isCompleted;
+
+  void markCompleted() {
+    _isCompleted = true;
+  }
+
+  void markNotCompleted() {
+    _isCompleted = false;
+  }
 
   @override
   String get title => name;
@@ -33,42 +43,17 @@ class Workout extends ScheduleItem {
   DateTime? get startsAt => scheduledFor;
 
   bool get isMissed {
-    if (isCompleted || scheduledFor == null) return false;
+    if (_isCompleted) return false;
+    if (scheduledFor == null) return false;
     return scheduledFor!.isBefore(DateTime.now());
   }
 
   bool get isToday {
     if (scheduledFor == null) return false;
-    final now = DateTime.now();
+    DateTime now = DateTime.now();
     return scheduledFor!.year == now.year &&
         scheduledFor!.month == now.month &&
         scheduledFor!.day == now.day;
-  }
-
-  DateTime? get endsAt =>
-      scheduledFor?.add(Duration(minutes: durationMinutes));
-
-  Workout copyWith({
-    String? name,
-    String? muscleGroup,
-    String? notes,
-    DateTime? scheduledFor,
-    int? durationMinutes,
-    Intensity? intensity,
-    bool? isCompleted,
-    bool? onCalendar,
-  }) {
-    return Workout(
-      id: id,
-      name: name ?? this.name,
-      muscleGroup: muscleGroup ?? this.muscleGroup,
-      notes: notes ?? this.notes,
-      scheduledFor: scheduledFor ?? this.scheduledFor,
-      durationMinutes: durationMinutes ?? this.durationMinutes,
-      intensity: intensity ?? this.intensity,
-      isCompleted: isCompleted ?? this.isCompleted,
-      onCalendar: onCalendar ?? this.onCalendar,
-    );
   }
 
   @override
@@ -78,27 +63,28 @@ class Workout extends ScheduleItem {
       'muscleGroup': muscleGroup,
       'notes': notes,
       'scheduledFor':
-          scheduledFor == null ? null : Timestamp.fromDate(scheduledFor!),
+          scheduledFor == null ? null : scheduledFor!.millisecondsSinceEpoch,
       'durationMinutes': durationMinutes,
-      'intensity': intensity.name,
-      'isCompleted': isCompleted,
+      'intensity': intensity,
+      'isCompleted': _isCompleted,
       'onCalendar': onCalendar,
     };
   }
 
-  factory Workout.fromFirestore(DocumentSnapshot<Map<String, dynamic>> doc) {
-    final data = doc.data() ?? {};
+  static Workout fromMap(String id, Map<String, dynamic> data) {
+    DateTime? scheduled;
+    if (data['scheduledFor'] != null) {
+      scheduled = DateTime.fromMillisecondsSinceEpoch(data['scheduledFor']);
+    }
+
     return Workout(
-      id: doc.id,
+      id: id,
       name: data['name'] ?? '',
       muscleGroup: data['muscleGroup'] ?? '',
       notes: data['notes'] ?? '',
-      scheduledFor: (data['scheduledFor'] as Timestamp?)?.toDate(),
+      scheduledFor: scheduled,
       durationMinutes: data['durationMinutes'] ?? 60,
-      intensity: Intensity.values.firstWhere(
-        (i) => i.name == data['intensity'],
-        orElse: () => Intensity.moderate,
-      ),
+      intensity: data['intensity'] ?? 'Moderate',
       isCompleted: data['isCompleted'] ?? false,
       onCalendar: data['onCalendar'] ?? false,
     );

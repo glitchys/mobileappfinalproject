@@ -7,79 +7,86 @@ import '../models/calendar_event.dart';
 import '../models/workout.dart';
 
 class GoogleCalendarService {
-  static const String _url =
+  static const String url =
       'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
   static const List<String> scopes = [
     'https://www.googleapis.com/auth/calendar.events',
   ];
 
-  GoogleSignInAccount? _account;
+  static GoogleSignInAccount? account;
 
-  bool get isConnected => _account != null;
-  String? get email => _account?.email;
-
-  Future<void> connect() async {
-    final account = await GoogleSignIn.instance.authenticate();
-
-    await account.authorizationClient.authorizeScopes(scopes);
-    _account = account;
+  static bool isConnected() {
+    return account != null;
   }
 
-  Future<void> disconnect() async {
+  static String getEmail() {
+    if (account == null) return '';
+    return account!.email;
+  }
+
+  static Future<void> connect() async {
+    GoogleSignInAccount signedIn = await GoogleSignIn.instance.authenticate();
+    await signedIn.authorizationClient.authorizeScopes(scopes);
+    account = signedIn;
+  }
+
+  static Future<void> disconnect() async {
     await GoogleSignIn.instance.disconnect();
-    _account = null;
+    account = null;
   }
 
-  Future<Map<String, String>> _headers() async {
-    final headers = await _account!.authorizationClient.authorizationHeaders(
+  static Future<Map<String, String>> getHeaders() async {
+    Map<String, String>? headers =
+        await account!.authorizationClient.authorizationHeaders(
       scopes,
       promptIfNecessary: true,
     );
+
     if (headers == null) {
       throw Exception('Calendar permission was not granted.');
     }
-    return {...headers, 'Content-Type': 'application/json'};
+
+    Map<String, String> result = {};
+    result.addAll(headers);
+    result['Content-Type'] = 'application/json';
+    return result;
   }
 
-  Future<List<CalendarEvent>> fetchEvents() async {
-    final uri = Uri.parse(_url).replace(
-      queryParameters: {
-        'timeMin': _rfc3339(DateTime.now()),
-        'maxResults': '20',
-        'singleEvents': 'true',
-        'orderBy': 'startTime',
-      },
+  static Future<List<CalendarEvent>> getEvents() async {
+    Uri address = Uri.parse(
+      '$url?timeMin=${toGoogleTime(DateTime.now())}'
+      '&maxResults=20&singleEvents=true&orderBy=startTime',
     );
 
-    final response = await http.get(uri, headers: await _headers());
+    Map<String, String> headers = await getHeaders();
+    http.Response response = await http.get(address, headers: headers);
 
     if (response.statusCode != 200) {
       throw Exception('Google Calendar error ${response.statusCode}');
     }
 
-    final body = jsonDecode(utf8.decode(response.bodyBytes));
+    Map<String, dynamic> body = jsonDecode(utf8.decode(response.bodyBytes));
+    List<dynamic> items = body['items'] ?? [];
 
-    final items = (body['items'] as List?) ?? [];
-
-    return items
-        .map((item) => CalendarEvent.fromJson(item as Map<String, dynamic>))
-        .toList();
+    List<CalendarEvent> events = [];
+    for (int i = 0; i < items.length; i++) {
+      events.add(CalendarEvent.fromMap(items[i]));
+    }
+    return events;
   }
 
-  Future<void> addWorkout(Workout workout) async {
-    final start = workout.scheduledFor!;
-    final end = start.add(Duration(minutes: workout.durationMinutes));
+  static Future<void> addWorkout(Workout workout) async {
+    DateTime start = workout.scheduledFor!;
+    DateTime end = start.add(Duration(minutes: workout.durationMinutes));
 
-    final body = {
+    Map<String, dynamic> body = {
       'summary': workout.name,
-      'description': [
-        if (workout.muscleGroup.isNotEmpty) 'Focus: ${workout.muscleGroup}',
-        'Intensity: ${workout.intensity.name}',
-        if (workout.notes.isNotEmpty) workout.notes,
-      ].join('\n'),
-      'start': {'dateTime': _rfc3339(start)},
-      'end': {'dateTime': _rfc3339(end)},
+      'description': 'Focus: ${workout.muscleGroup}\n'
+          'Intensity: ${workout.intensity}\n'
+          '${workout.notes}',
+      'start': {'dateTime': toGoogleTime(start)},
+      'end': {'dateTime': toGoogleTime(end)},
       'reminders': {
         'useDefault': false,
         'overrides': [
@@ -88,9 +95,10 @@ class GoogleCalendarService {
       },
     };
 
-    final response = await http.post(
-      Uri.parse(_url),
-      headers: await _headers(),
+    Map<String, String> headers = await getHeaders();
+    http.Response response = await http.post(
+      Uri.parse(url),
+      headers: headers,
       body: jsonEncode(body),
     );
 
@@ -99,15 +107,15 @@ class GoogleCalendarService {
     }
   }
 
-  static String _rfc3339(DateTime time) {
-    final offset = time.timeZoneOffset;
-    final sign = offset.isNegative ? '-' : '+';
-    final hh = offset.inHours.abs().toString().padLeft(2, '0');
-    final mm = (offset.inMinutes.abs() % 60).toString().padLeft(2, '0');
+  static String toGoogleTime(DateTime time) {
+    Duration offset = time.timeZoneOffset;
+    String sign = offset.isNegative ? '-' : '+';
+    String hours = pad(offset.inHours.abs());
+    String minutes = pad(offset.inMinutes.abs() % 60);
 
-    String two(int n) => n.toString().padLeft(2, '0');
-
-    return '${time.year}-${two(time.month)}-${two(time.day)}'
-        'T${two(time.hour)}:${two(time.minute)}:00$sign$hh:$mm';
+    return '${time.year}-${pad(time.month)}-${pad(time.day)}'
+        'T${pad(time.hour)}:${pad(time.minute)}:00$sign$hours:$minutes';
   }
+
+  static String pad(int number) => number < 10 ? '0$number' : '$number';
 }

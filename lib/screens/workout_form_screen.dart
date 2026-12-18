@@ -1,211 +1,279 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
 
-import '../controllers/workout_controller.dart';
+import '../helpers.dart';
 import '../models/workout.dart';
+import '../services/auth_service.dart';
+import '../services/workout_repository.dart';
+
+const List<int> durationOptions = [30, 45, 60, 90];
 
 class WorkoutFormScreen extends StatefulWidget {
-  const WorkoutFormScreen({super.key, this.workout});
+  const WorkoutFormScreen(this.workout);
 
   final Workout? workout;
 
   @override
-  State<WorkoutFormScreen> createState() => _WorkoutFormScreenState();
+  State<WorkoutFormScreen> createState() => WorkoutFormScreenState();
 }
 
-class _WorkoutFormScreenState extends State<WorkoutFormScreen> {
-  final _formKey = GlobalKey<FormState>();
+class WorkoutFormScreenState extends State<WorkoutFormScreen> {
+  TextEditingController nameController = TextEditingController();
+  TextEditingController muscleGroupController = TextEditingController();
+  TextEditingController notesController = TextEditingController();
 
-  final _nameController = TextEditingController();
-  final _muscleGroupController = TextEditingController();
-  final _notesController = TextEditingController();
+  DateTime? scheduledFor;
+  int durationMinutes = 60;
+  String intensity = 'Moderate';
+  bool isSaving = false;
+  String message = '';
 
-  DateTime? _scheduledFor;
-  int _durationMinutes = 60;
-  Intensity _intensity = Intensity.moderate;
-
-  bool get _isEditing => widget.workout != null;
+  bool isEditing = false;
 
   @override
   void initState() {
     super.initState();
-    final workout = widget.workout;
-    if (workout != null) {
-      _nameController.text = workout.name;
-      _muscleGroupController.text = workout.muscleGroup;
-      _notesController.text = workout.notes;
-      _scheduledFor = workout.scheduledFor;
-      _durationMinutes = workout.durationMinutes;
-      _intensity = workout.intensity;
+
+    Workout? existing = widget.workout;
+    if (existing != null) {
+      isEditing = true;
+      nameController.text = existing.name;
+      muscleGroupController.text = existing.muscleGroup;
+      notesController.text = existing.notes;
+      scheduledFor = existing.scheduledFor;
+      durationMinutes = existing.durationMinutes;
+      intensity = existing.intensity;
     }
   }
 
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _muscleGroupController.dispose();
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickDate() async {
-    final date = await showDatePicker(
+  Future<void> pickDateAndTime() async {
+    DateTime? date = await showDatePicker(
       context: context,
-      initialDate: _scheduledFor ?? DateTime.now(),
+      initialDate: scheduledFor ?? DateTime.now(),
       firstDate: DateTime(2020),
       lastDate: DateTime(2030),
     );
-    if (date == null || !mounted) return;
 
-    final time = await showTimePicker(
+    if (date == null) return;
+    if (!mounted) return;
+
+    TimeOfDay? time = await showTimePicker(
       context: context,
-      initialTime: const TimeOfDay(hour: 18, minute: 0),
+      initialTime: TimeOfDay(hour: 18, minute: 0),
     );
 
+    int hour = 18;
+    int minute = 0;
+    if (time != null) {
+      hour = time.hour;
+      minute = time.minute;
+    }
+
     setState(() {
-      _scheduledFor = DateTime(
-        date.year,
-        date.month,
-        date.day,
-        time?.hour ?? 18,
-        time?.minute ?? 0,
-      );
+      scheduledFor = DateTime(date.year, date.month, date.day, hour, minute);
     });
   }
 
-  Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    final controller = context.read<WorkoutController>();
-
-    final workout = Workout(
-      id: widget.workout?.id ?? '',
-      name: _nameController.text.trim(),
-      muscleGroup: _muscleGroupController.text.trim(),
-      notes: _notesController.text.trim(),
-      scheduledFor: _scheduledFor,
-      durationMinutes: _durationMinutes,
-      intensity: _intensity,
-      isCompleted: widget.workout?.isCompleted ?? false,
-      onCalendar: widget.workout?.onCalendar ?? false,
-    );
-
-    if (_isEditing) {
-      await controller.updateWorkout(workout);
-    } else {
-      await controller.addWorkout(workout);
+  Future<void> save() async {
+    if (nameController.text.isEmpty) {
+      setState(() => message = 'Please give the workout a name.');
+      return;
     }
 
-    if (mounted) Navigator.pop(context);
+    setState(() {
+      isSaving = true;
+      message = '';
+    });
+
+    WorkoutRepository repository = WorkoutRepository(
+      userId: AuthService.getUserId(),
+    );
+
+    Workout workout = Workout(
+      id: isEditing ? widget.workout!.id : '',
+      name: nameController.text,
+      muscleGroup: muscleGroupController.text,
+      notes: notesController.text,
+      scheduledFor: scheduledFor,
+      durationMinutes: durationMinutes,
+      intensity: intensity,
+      isCompleted: isEditing ? widget.workout!.isCompleted : false,
+      onCalendar: isEditing ? widget.workout!.onCalendar : false,
+    );
+
+    try {
+      if (isEditing) {
+        await repository.updateWorkout(workout);
+      } else {
+        await repository.addWorkout(workout);
+      }
+      if (mounted) Navigator.pop(context);
+    } catch (error) {
+      setState(() {
+        isSaving = false;
+        message = 'Could not save.\n$error';
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isEditing ? 'Edit workout' : 'New workout'),
+        title: Text(isEditing ? 'Edit workout' : 'New workout'),
+        backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
       ),
-      body: Form(
-        key: _formKey,
+      body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           children: [
-            TextFormField(
-              controller: _nameController,
-              decoration: const InputDecoration(
+            TextField(
+              controller: nameController,
+              decoration: InputDecoration(
                 labelText: 'Workout name',
-                hintText: 'e.g. Push day',
+                hintText: 'Push day',
                 border: OutlineInputBorder(),
+                filled: true,
+                fillColor: Colors.white,
               ),
-              validator: (value) => (value == null || value.trim().isEmpty)
-                  ? 'Give the workout a name'
-                  : null,
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
 
-            TextFormField(
-              controller: _muscleGroupController,
-              decoration: const InputDecoration(
+            TextField(
+              controller: muscleGroupController,
+              decoration: InputDecoration(
                 labelText: 'Focus',
-                hintText: 'e.g. Chest and triceps',
+                hintText: 'Chest and triceps',
                 border: OutlineInputBorder(),
+                filled: true,
+                fillColor: Colors.white,
               ),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
 
-            TextFormField(
-              controller: _notesController,
+            TextField(
+              controller: notesController,
               maxLines: 3,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Notes',
                 hintText: 'Exercises, sets, weights',
                 border: OutlineInputBorder(),
+                filled: true,
+                fillColor: Colors.white,
               ),
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
 
             Card(
               child: ListTile(
-                leading: const Icon(Icons.event),
-                title: const Text('Scheduled for'),
+                leading: Icon(Icons.event, color: Colors.green),
+                title: Text('Scheduled for'),
                 subtitle: Text(
-                  _scheduledFor == null
+                  scheduledFor == null
                       ? 'Not set'
-                      : DateFormat(
-                          'EEEE, d MMMM yyyy - HH:mm',
-                        ).format(_scheduledFor!),
+                      : formatDateTime(scheduledFor!),
                 ),
-                trailing: _scheduledFor == null
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () => setState(() => _scheduledFor = null),
-                      ),
-                onTap: _pickDate,
+                trailing: Icon(Icons.edit_calendar),
+                onTap: pickDateAndTime,
               ),
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
 
-            Text('Duration: $_durationMinutes minutes'),
-            Slider(
-              value: _durationMinutes.toDouble(),
-              min: 15,
-              max: 150,
-              divisions: 9,
-              label: '$_durationMinutes min',
-              onChanged: (value) =>
-                  setState(() => _durationMinutes = value.round()),
-            ),
-            const SizedBox(height: 10),
+            Text('Duration', style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 8),
+            buildDurationRow(),
+            SizedBox(height: 18),
 
-            const Text('Intensity'),
-            const SizedBox(height: 8),
-            SegmentedButton<Intensity>(
-              segments: const [
-                ButtonSegment(value: Intensity.light, label: Text('Light')),
-                ButtonSegment(
-                  value: Intensity.moderate,
-                  label: Text('Moderate'),
+            Text('Intensity', style: TextStyle(fontWeight: FontWeight.bold)),
+            SizedBox(height: 8),
+            buildIntensityRow(),
+
+            if (message.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(top: 16),
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.red),
                 ),
-                ButtonSegment(value: Intensity.hard, label: Text('Hard')),
-              ],
-              selected: {_intensity},
-              onSelectionChanged: (selection) =>
-                  setState(() => _intensity = selection.first),
-            ),
-            const SizedBox(height: 26),
-
-            FilledButton(
-              onPressed: _save,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(48),
               ),
-              child: Text(_isEditing ? 'Save changes' : 'Add workout'),
+
+            SizedBox(height: 24),
+            SizedBox(
+              height: 50,
+              child: ElevatedButton(
+                onPressed: isSaving ? null : save,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  foregroundColor: Colors.white,
+                ),
+                child: Text(
+                  isSaving
+                      ? 'Saving...'
+                      : (isEditing ? 'Save changes' : 'Add workout'),
+                  style: TextStyle(fontSize: 16),
+                ),
+              ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  Widget buildDurationRow() {
+    List<Widget> buttons = [];
+
+    for (int i = 0; i < durationOptions.length; i++) {
+      int option = durationOptions[i];
+      bool selected = option == durationMinutes;
+
+      buttons.add(
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 3),
+            child: ElevatedButton(
+              onPressed: () => setState(() => durationMinutes = option),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: selected ? Colors.green : Colors.white,
+                foregroundColor: selected ? Colors.white : Colors.black54,
+                padding: EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: Text('$option min', style: TextStyle(fontSize: 12)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(children: buttons);
+  }
+
+  Widget buildIntensityRow() {
+    List<Widget> buttons = [];
+
+    for (int i = 0; i < intensityOptions.length; i++) {
+      String option = intensityOptions[i];
+      bool selected = option == intensity;
+
+      buttons.add(
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 3),
+            child: ElevatedButton(
+              onPressed: () => setState(() => intensity = option),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: selected ? Colors.green : Colors.white,
+                foregroundColor: selected ? Colors.white : Colors.black54,
+                padding: EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: Text(option, style: TextStyle(fontSize: 12)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(children: buttons);
   }
 }

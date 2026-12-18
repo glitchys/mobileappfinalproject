@@ -4,14 +4,13 @@ import 'package:flutter/foundation.dart'
 
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
-    switch (defaultTargetPlatform) {
-      case TargetPlatform.android:
-        return android;
-      case TargetPlatform.iOS:
-        return ios;
-      default:
-        throw UnsupportedError('This app supports Android and iOS only.');
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return android;
     }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      return ios;
+    }
+    throw UnsupportedError('This app supports Android and iOS only.');
   }
 
   static const FirebaseOptions android = FirebaseOptions(

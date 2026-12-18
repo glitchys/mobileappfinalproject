@@ -1,18 +1,19 @@
 import 'schedule_item.dart';
 
 class CalendarEvent extends ScheduleItem {
-  const CalendarEvent({
-    required super.id,
-    required this.title,
+  CalendarEvent({
+    required String id,
+    required this.eventTitle,
     required this.start,
-    this.isAllDay = false,
-  });
+    required this.isAllDay,
+  }) : super(id: id);
 
-  @override
-  final String title;
-
+  final String eventTitle;
   final DateTime start;
   final bool isAllDay;
+
+  @override
+  String get title => eventTitle;
 
   @override
   DateTime? get startsAt => start;
@@ -20,24 +21,29 @@ class CalendarEvent extends ScheduleItem {
   @override
   Map<String, dynamic> toMap() {
     return {
-      'title': title,
-      'start': start.toIso8601String(),
+      'title': eventTitle,
+      'start': start.toString(),
       'isAllDay': isAllDay,
     };
   }
 
-  factory CalendarEvent.fromJson(Map<String, dynamic> json) {
-    final start = json['start'] as Map<String, dynamic>? ?? {};
-    final dateTime = start['dateTime'] as String?;
-    final date = start['date'] as String?;
+  static CalendarEvent fromMap(Map<String, dynamic> data) {
+    Map<String, dynamic> startField = data['start'] ?? {};
+    String? dateTimeText = startField['dateTime'];
+    String? dateText = startField['date'];
+
+    DateTime start = DateTime.now();
+    if (dateTimeText != null) {
+      start = DateTime.parse(dateTimeText).toLocal();
+    } else if (dateText != null) {
+      start = DateTime.parse(dateText);
+    }
 
     return CalendarEvent(
-      id: json['id'] ?? '',
-      title: json['summary'] ?? '(no title)',
-      start:
-          DateTime.tryParse(dateTime ?? date ?? '')?.toLocal() ??
-          DateTime.now(),
-      isAllDay: dateTime == null,
+      id: data['id'] ?? '',
+      eventTitle: data['summary'] ?? '(no title)',
+      start: start,
+      isAllDay: dateTimeText == null,
     );
   }
 }

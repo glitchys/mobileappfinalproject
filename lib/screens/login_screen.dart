@@ -2,165 +2,187 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import 'home_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
-
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  State<LoginScreen> createState() => LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class LoginScreenState extends State<LoginScreen> {
+  TextEditingController nameController = TextEditingController();
+  TextEditingController emailController = TextEditingController();
+  TextEditingController passwordController = TextEditingController();
 
-  final _formKey = GlobalKey<FormState>();
+  bool isLoginMode = true;
+  bool isBusy = false;
+  String message = '';
 
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-
-  final _auth = AuthService();
-
-  bool _isLogin = true;
-  bool _isBusy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
+  void openHomeScreen() {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (context) => HomeScreen()),
+    );
   }
 
-  Future<void> _submit() async {
+  Future<void> submit() async {
+    String name = nameController.text;
+    String email = emailController.text;
+    String password = passwordController.text;
 
-    if (!_formKey.currentState!.validate()) return;
+    if (!isLoginMode && name.isEmpty) {
+      setState(() => message = 'Please enter your name.');
+      return;
+    }
+    if (!email.contains('@')) {
+      setState(() => message = 'Please enter a valid email.');
+      return;
+    }
+    if (password.length < 6) {
+      setState(() => message = 'Password must be at least 6 characters.');
+      return;
+    }
 
     setState(() {
-      _isBusy = true;
-      _error = null;
+      isBusy = true;
+      message = '';
     });
 
     try {
-      if (_isLogin) {
-        await _auth.signIn(_emailController.text, _passwordController.text);
+      if (isLoginMode) {
+        await AuthService.signIn(email, password);
       } else {
-        await _auth.register(
-          _nameController.text,
-          _emailController.text,
-          _passwordController.text,
-        );
+        await AuthService.register(name, email, password);
       }
-
-    } on FirebaseAuthException catch (e) {
-      setState(() => _error = AuthService.readableError(e));
+      openHomeScreen();
+    } on FirebaseAuthException catch (error) {
+      setState(() {
+        isBusy = false;
+        message = AuthService.readableError(error);
+      });
     }
-
-    if (mounted) setState(() => _isBusy = false);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Icon(Icons.fitness_center, size: 64),
-                const SizedBox(height: 16),
-                Text(
-                  _isLogin ? 'Welcome back' : 'Create your account',
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.headlineSmall,
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.all(24),
+          children: [
+            SizedBox(height: 40),
+            Center(
+              child: Container(
+                padding: EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: Colors.green,
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                const SizedBox(height: 28),
-
-                if (!_isLogin) ...[
-                  TextFormField(
-                    controller: _nameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Full name',
-                      border: OutlineInputBorder(),
-                    ),
-                    validator: (value) =>
-                        (value == null || value.trim().isEmpty)
-                            ? 'Please enter your name'
-                            : null,
-                  ),
-                  const SizedBox(height: 12),
-                ],
-
-                TextFormField(
-                  controller: _emailController,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(
-                    labelText: 'Email',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Please enter your email';
-                    }
-                    if (!value.contains('@')) return 'Email is not valid';
-                    return null;
-                  },
+                child: Icon(
+                  Icons.fitness_center,
+                  size: 48,
+                  color: Colors.white,
                 ),
-                const SizedBox(height: 12),
-
-                TextFormField(
-                  controller: _passwordController,
-                  obscureText: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Password',
-                    border: OutlineInputBorder(),
-                  ),
-                  validator: (value) {
-                    if (value == null || value.isEmpty) {
-                      return 'Please enter your password';
-                    }
-
-                    if (value.length < 6) return 'At least 6 characters';
-                    return null;
-                  },
-                ),
-
-                if (_error != null) ...[
-                  const SizedBox(height: 14),
-                  Text(
-                    _error!,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.red),
-                  ),
-                ],
-
-                const SizedBox(height: 22),
-                FilledButton(
-                  onPressed: _isBusy ? null : _submit,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  child: _isBusy
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : Text(_isLogin ? 'Sign in' : 'Create account'),
-                ),
-                TextButton(
-                  onPressed: () => setState(() {
-                    _isLogin = !_isLogin;
-                    _error = null;
-                  }),
-                  child: Text(
-                    _isLogin
-                        ? 'New here? Create an account'
-                        : 'Already have an account? Sign in',
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            SizedBox(height: 24),
+            Center(
+              child: Text(
+                isLoginMode ? 'Welcome back' : 'Create your account',
+                style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+              ),
+            ),
+            SizedBox(height: 8),
+            Center(
+              child: Text(
+                isLoginMode
+                    ? 'Sign in to see your workouts'
+                    : 'Start tracking your training',
+                style: TextStyle(color: Colors.grey),
+              ),
+            ),
+            SizedBox(height: 28),
+
+            if (!isLoginMode)
+              Padding(
+                padding: EdgeInsets.only(bottom: 14),
+                child: TextField(
+                  controller: nameController,
+                  decoration: InputDecoration(
+                    labelText: 'Full name',
+                    prefixIcon: Icon(Icons.person),
+                    border: OutlineInputBorder(),
+                    filled: true,
+                    fillColor: Colors.white,
+                  ),
+                ),
+              ),
+
+            TextField(
+              controller: emailController,
+              decoration: InputDecoration(
+                labelText: 'Email',
+                prefixIcon: Icon(Icons.mail),
+                border: OutlineInputBorder(),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+            SizedBox(height: 14),
+
+            TextField(
+              controller: passwordController,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: 'Password',
+                prefixIcon: Icon(Icons.lock),
+                border: OutlineInputBorder(),
+                filled: true,
+                fillColor: Colors.white,
+              ),
+            ),
+
+            if (message.isNotEmpty)
+              Padding(
+                padding: EdgeInsets.only(top: 14),
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.red),
+                ),
+              ),
+
+            SizedBox(height: 22),
+            SizedBox(
+              height: 50,
+              child: ElevatedButton(
+                onPressed: isBusy ? null : submit,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  foregroundColor: Colors.white,
+                ),
+                child: Text(
+                  isBusy
+                      ? 'Please wait...'
+                      : (isLoginMode ? 'Sign in' : 'Create account'),
+                  style: TextStyle(fontSize: 16),
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () {
+                setState(() {
+                  isLoginMode = !isLoginMode;
+                  message = '';
+                });
+              },
+              child: Text(
+                isLoginMode
+                    ? 'New here? Create an account'
+                    : 'Already have an account? Sign in',
+              ),
+            ),
+          ],
         ),
       ),
     );

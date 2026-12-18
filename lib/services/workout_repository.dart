@@ -3,26 +3,45 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../models/workout.dart';
 
 class WorkoutRepository {
-  WorkoutRepository(this.userId);
+  WorkoutRepository({required this.userId});
 
   final String userId;
 
-  CollectionReference<Map<String, dynamic>> get _workouts =>
-      FirebaseFirestore.instance
-          .collection('users')
-          .doc(userId)
-          .collection('workouts');
-
-  Stream<List<Workout>> watchWorkouts() {
-    return _workouts.snapshots().map(
-      (snapshot) => snapshot.docs.map(Workout.fromFirestore).toList(),
-    );
+  CollectionReference<Map<String, dynamic>> getCollection() {
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(userId)
+        .collection('workouts');
   }
 
-  Future<void> add(Workout workout) => _workouts.add(workout.toMap());
+  Future<List<Workout>> getWorkouts() async {
+    QuerySnapshot<Map<String, dynamic>> snapshot = await getCollection().get();
 
-  Future<void> update(Workout workout) =>
-      _workouts.doc(workout.id).update(workout.toMap());
+    List<Workout> workouts = [];
+    for (int i = 0; i < snapshot.docs.length; i++) {
+      QueryDocumentSnapshot<Map<String, dynamic>> doc = snapshot.docs[i];
+      workouts.add(Workout.fromMap(doc.id, doc.data()));
+    }
 
-  Future<void> delete(String workoutId) => _workouts.doc(workoutId).delete();
+    workouts.sort(compareByDate);
+    return workouts;
+  }
+
+  int compareByDate(Workout a, Workout b) {
+    if (a.scheduledFor == null) return 1;
+    if (b.scheduledFor == null) return -1;
+    return a.scheduledFor!.compareTo(b.scheduledFor!);
+  }
+
+  Future<void> addWorkout(Workout workout) async {
+    await getCollection().add(workout.toMap());
+  }
+
+  Future<void> updateWorkout(Workout workout) async {
+    await getCollection().doc(workout.id).update(workout.toMap());
+  }
+
+  Future<void> deleteWorkout(String workoutId) async {
+    await getCollection().doc(workoutId).delete();
+  }
 }

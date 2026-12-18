@@ -1,162 +1,330 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
 
-import '../controllers/calendar_controller.dart';
-import '../controllers/workout_controller.dart';
+import '../helpers.dart';
 import '../models/workout.dart';
-import '../widgets/workout_tile.dart';
+import '../services/auth_service.dart';
+import '../services/google_calendar_service.dart';
+import '../services/workout_repository.dart';
 import 'workout_form_screen.dart';
 
-class WorkoutsScreen extends StatelessWidget {
-  const WorkoutsScreen({super.key});
+const List<String> filterOptions = ['Planned', 'Today', 'Missed', 'Done'];
 
-  void _openForm(BuildContext context, {Workout? workout}) {
-    final controller = context.read<WorkoutController>();
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => ChangeNotifierProvider.value(
-          value: controller,
-          child: WorkoutFormScreen(workout: workout),
-        ),
-      ),
-    );
+class WorkoutsScreen extends StatefulWidget {
+  @override
+  State<WorkoutsScreen> createState() => WorkoutsScreenState();
+}
+
+class WorkoutsScreenState extends State<WorkoutsScreen> {
+  WorkoutRepository repository = WorkoutRepository(
+    userId: AuthService.getUserId(),
+  );
+
+  List<Workout> workouts = [];
+  String selectedFilter = 'Planned';
+  bool isLoading = true;
+  String message = '';
+
+  @override
+  void initState() {
+    super.initState();
+    loadWorkouts();
   }
 
-  Future<void> _addToCalendar(BuildContext context, Workout workout) async {
-    final calendar = context.read<CalendarController>();
-    final workouts = context.read<WorkoutController>();
-    final messenger = ScaffoldMessenger.of(context);
+  Future<void> loadWorkouts() async {
+    setState(() {
+      isLoading = true;
+      message = '';
+    });
 
-    if (!calendar.isConnected) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Connect Google Calendar first.')),
-      );
+    try {
+      List<Workout> loaded = await repository.getWorkouts();
+      setState(() {
+        workouts = loaded;
+        isLoading = false;
+      });
+    } catch (error) {
+      setState(() {
+        isLoading = false;
+        message = 'Could not load your workouts.\n$error';
+      });
+    }
+  }
+
+  List<Workout> visibleWorkouts() {
+    List<Workout> result = [];
+
+    for (int i = 0; i < workouts.length; i++) {
+      Workout workout = workouts[i];
+
+      if (selectedFilter == 'Planned' && !workout.isCompleted) {
+        result.add(workout);
+      } else if (selectedFilter == 'Today' &&
+          workout.isToday &&
+          !workout.isCompleted) {
+        result.add(workout);
+      } else if (selectedFilter == 'Missed' && workout.isMissed) {
+        result.add(workout);
+      } else if (selectedFilter == 'Done' && workout.isCompleted) {
+        result.add(workout);
+      }
+    }
+
+    return result;
+  }
+
+  Future<void> toggleDone(Workout workout) async {
+    if (workout.isCompleted) {
+      workout.markNotCompleted();
+    } else {
+      workout.markCompleted();
+    }
+
+    await repository.updateWorkout(workout);
+    loadWorkouts();
+  }
+
+  Future<void> openForm(Workout? workout) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => WorkoutFormScreen(workout)),
+    );
+    loadWorkouts();
+  }
+
+  Future<void> confirmDelete(Workout workout) async {
+    bool? agreed = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: Text('Delete workout?'),
+          content: Text('"${workout.name}" will be removed.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text('Delete'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (agreed == true) {
+      await repository.deleteWorkout(workout.id);
+      loadWorkouts();
+    }
+  }
+
+  Future<void> sendToCalendar(Workout workout) async {
+    if (!GoogleCalendarService.isConnected()) {
+      setState(() => message = 'Connect Google Calendar first.');
       return;
     }
 
+    setState(() => message = 'Sending to Google Calendar...');
+
     try {
-      await calendar.addWorkoutToCalendar(workout);
-      await workouts.updateWorkout(workout.copyWith(onCalendar: true));
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Added to your Google Calendar')),
+      await GoogleCalendarService.addWorkout(workout);
+
+      Workout updated = Workout(
+        id: workout.id,
+        name: workout.name,
+        muscleGroup: workout.muscleGroup,
+        notes: workout.notes,
+        scheduledFor: workout.scheduledFor,
+        durationMinutes: workout.durationMinutes,
+        intensity: workout.intensity,
+        isCompleted: workout.isCompleted,
+        onCalendar: true,
       );
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text('Failed: $e')));
+      await repository.updateWorkout(updated);
+
+      setState(() => message = 'Added to your Google Calendar.');
+      loadWorkouts();
+    } catch (error) {
+      setState(() => message = 'Could not add the event.\n$error');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = context.watch<WorkoutController>();
-
     return Scaffold(
-      appBar: AppBar(title: const Text('My Workouts')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(context),
-        icon: const Icon(Icons.add),
-        label: const Text('New workout'),
+      appBar: AppBar(
+        title: Text('My Workouts'),
+        backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
       ),
-      body: Column(
-        children: [
-          _summary(controller),
-          _filters(controller),
-          Expanded(child: _list(context, controller)),
-        ],
-      ),
-    );
-  }
-
-  Widget _summary(WorkoutController c) {
-    final total = c.allWorkouts.length;
-    final progress = total == 0 ? 0.0 : c.doneCount / total;
-    final hours = (c.totalMinutes / 60).toStringAsFixed(1);
-
-    return Card(
-      margin: const EdgeInsets.all(12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+      body: SafeArea(
         child: Column(
           children: [
-            Text(
-              '${c.plannedCount} planned   •   ${c.missedCount} missed   •   '
-              '${c.doneCount} done',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            LinearProgressIndicator(value: progress, minHeight: 8),
-            const SizedBox(height: 6),
-            Text('$hours hours trained'),
+            buildFilterRow(),
+            if (message.isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: EdgeInsets.symmetric(horizontal: 12),
+                padding: EdgeInsets.all(10),
+                color: Colors.yellow.shade100,
+                child: Text(message, textAlign: TextAlign.center),
+              ),
+            Expanded(child: buildList()),
+            buildAddButton(),
           ],
         ),
       ),
     );
   }
 
-  Widget _filters(WorkoutController c) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      child: Row(
-        children: WorkoutFilter.values.map((f) {
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(f.name),
-              selected: c.filter == f,
-              onSelected: (_) => c.setFilter(f),
+  Widget buildFilterRow() {
+    List<Widget> buttons = [];
+
+    for (int i = 0; i < filterOptions.length; i++) {
+      String option = filterOptions[i];
+      bool selected = option == selectedFilter;
+
+      buttons.add(
+        Expanded(
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: 3),
+            child: ElevatedButton(
+              onPressed: () => setState(() => selectedFilter = option),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: selected ? Colors.green : Colors.white,
+                foregroundColor: selected ? Colors.white : Colors.black54,
+                padding: EdgeInsets.symmetric(vertical: 12),
+              ),
+              child: Text(option, style: TextStyle(fontSize: 12)),
             ),
-          );
-        }).toList(),
-      ),
-    );
-  }
-
-  Widget _list(BuildContext context, WorkoutController c) {
-    if (c.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-
-    if (c.errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            c.errorMessage!,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.red),
           ),
         ),
       );
     }
 
-    final workouts = c.visibleWorkouts;
-    if (workouts.isEmpty) {
-      return const Center(child: Text('Nothing here yet.'));
+    return Padding(
+      padding: EdgeInsets.all(10),
+      child: Row(children: buttons),
+    );
+  }
+
+  Widget buildList() {
+    if (isLoading) {
+      return Center(child: Text('Loading...'));
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 90),
-      itemCount: workouts.length,
-      itemBuilder: (context, i) {
-        final workout = workouts[i];
-        return Dismissible(
-          key: ValueKey(workout.id),
-          direction: DismissDirection.endToStart,
-          background: Container(
-            alignment: Alignment.centerRight,
-            padding: const EdgeInsets.only(right: 20),
-            color: Colors.red.shade100,
-            child: const Icon(Icons.delete, color: Colors.red),
+    List<Workout> list = visibleWorkouts();
+
+    if (list.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'No workouts in "$selectedFilter".',
+            style: TextStyle(color: Colors.grey),
           ),
-          onDismissed: (_) => c.deleteWorkout(workout),
-          child: WorkoutTile(
-            workout: workout,
-            onToggle: () => c.toggleDone(workout),
-            onTap: () => _openForm(context, workout: workout),
-            onAddToCalendar: () => _addToCalendar(context, workout),
+        ),
+      );
+    }
+
+    List<Widget> cards = [];
+    for (int i = 0; i < list.length; i++) {
+      cards.add(buildWorkoutCard(list[i]));
+    }
+
+    return ListView(
+      padding: EdgeInsets.fromLTRB(12, 0, 12, 12),
+      children: cards,
+    );
+  }
+
+  Widget buildWorkoutCard(Workout workout) {
+    Color sideColor = Colors.blue;
+    if (workout.isCompleted) sideColor = Colors.green;
+    if (workout.isMissed) sideColor = Colors.red;
+
+    return Card(
+      margin: EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(width: 6, color: sideColor),
+          Expanded(
+            child: ListTile(
+              leading: Icon(
+                workout.isCompleted
+                    ? Icons.check_circle
+                    : Icons.radio_button_unchecked,
+                color: workout.isCompleted ? Colors.green : Colors.grey,
+                size: 30,
+              ),
+              title: Text(
+                workout.name,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: workout.isCompleted ? Colors.grey : Colors.black,
+                ),
+              ),
+              subtitle: Text(buildSubtitle(workout)),
+              trailing: buildTrailing(workout),
+              onTap: () => toggleDone(workout),
+              onLongPress: () => confirmDelete(workout),
+            ),
           ),
-        );
-      },
+        ],
+      ),
+    );
+  }
+
+  String buildSubtitle(Workout workout) {
+    String line = '';
+
+    if (workout.muscleGroup.isNotEmpty) {
+      line = '${workout.muscleGroup}  •  ';
+    }
+
+    if (workout.scheduledFor != null) {
+      line = '$line${formatDateTime(workout.scheduledFor!)}  •  ';
+    }
+
+    line = '$line${workout.durationMinutes} min  •  ${workout.intensity}';
+
+    if (workout.isMissed) line = 'MISSED  •  $line';
+
+    return line;
+  }
+
+  Widget buildTrailing(Workout workout) {
+    if (workout.onCalendar) {
+      return Icon(Icons.event_available, color: Colors.green);
+    }
+    if (workout.scheduledFor == null || workout.isCompleted) {
+      return IconButton(
+        icon: Icon(Icons.edit, color: Colors.grey),
+        onPressed: () => openForm(workout),
+      );
+    }
+    return IconButton(
+      icon: Icon(Icons.calendar_month, color: Colors.green),
+      onPressed: () => sendToCalendar(workout),
+    );
+  }
+
+  Widget buildAddButton() {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(12),
+      child: SizedBox(
+        height: 50,
+        child: ElevatedButton(
+          onPressed: () => openForm(null),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.green,
+            foregroundColor: Colors.white,
+          ),
+          child: Text('Add a workout', style: TextStyle(fontSize: 16)),
+        ),
+      ),
     );
   }
 }

@@ -67,7 +67,7 @@ A real external API over HTTPS, not a mock or a local JSON file.
 
 - Google Sign-In gives the app an **OAuth access token**.
 - The token goes into the `Authorization: Bearer ...` header of every request.
-- The JSON that comes back is parsed in `CalendarEvent.fromJson()`.
+- The JSON that comes back is parsed in `CalendarEvent.fromMap()`.
 - Scope requested: `https://www.googleapis.com/auth/calendar.events`
 
 All of it lives in
@@ -97,11 +97,70 @@ and the Workouts screen can be written the same way.
 | `AuthService`           | Wraps Firebase Authentication                                   |
 | `WorkoutRepository`     | All Cloud Firestore reads and writes                            |
 | `GoogleCalendarService` | All Google Calendar HTTP requests                               |
-| `WorkoutController`     | Holds the list in memory, filters it, tells the UI to rebuild   |
-| `CalendarController`    | Holds the calendar connection state and the events              |
 
-Both controllers extend `ChangeNotifier`; the screens watch them with the
-`provider` package and rebuild when `notifyListeners()` is called.
+There is no state-management package. Every screen is a `StatefulWidget`
+that loads its data in `initState()` with `await`, stores it in a field, and
+calls `setState()` to redraw — exactly the pattern from Lecture 4 and the
+API lecture.
+
+---
+
+## Where each lecture is used
+
+Everything in `lib/` comes from the course lectures, with the exceptions
+listed at the bottom of this table.
+
+| Lecture | Topic | Used in |
+|---|---|---|
+| 1 | `MaterialApp`, `Scaffold`, `AppBar`, `Center`, `Text`, pubspec | every screen |
+| 2 | `Container`, `SafeArea`, padding / margin, `EdgeInsets` | every screen |
+| 2 | `Row`, `Column`, `mainAxisAlignment`, `crossAxisAlignment` | every screen |
+| 2 | `Expanded` and `flex` | the progress bar on the Home screen, filter buttons |
+| 2 | `ListView` | workout list, event list, forms |
+| 2 | `ListTile` (leading / title / subtitle / trailing / onTap / onLongPress) | workout cards, menu, profile rows |
+| 3 | `Card` | every list item and panel |
+| 3 | `ClipRRect` | rounding the progress bar |
+| 3 | `GridView.count` | the four stat tiles on the Home screen |
+| 3 | `Stack` + `Positioned` | the coloured stripe on each stat tile |
+| 4 | ternary operator `? :` | selected buttons, completed styling, every conditional label |
+| 4 | `ElevatedButton`, `TextButton` | all buttons |
+| 4 | `Navigator.push`, `Navigator.pop`, `MaterialPageRoute` | moving between all screens |
+| 4 | Dart functions (all four types) and fat arrow `=>` | `helpers.dart`, every screen method |
+| 4 | `setState` | all state changes in the app |
+| 4 | `final` vs `const` | model fields, constant lists |
+| OOP | `List`, `Map`, `List<Map>` | Firestore documents and the Calendar JSON |
+| OOP | abstract class + abstract method | `ScheduleItem` |
+| OOP | encapsulation (`_` private field + getter + method) | `Workout._isCompleted`, `markCompleted()` |
+| OOP | inheritance (`extends`) | `Workout` and `CalendarEvent` extend `ScheduleItem` |
+| OOP | polymorphism (`@override`) | both subclasses override `title`, `startsAt`, `toMap()` |
+| OOP | constructors | every model and widget |
+| API | what an API is, request / response, JSON | `google_calendar_service.dart` |
+| API | `jsonDecode` | parsing the Calendar response |
+| API | `async` / `await` / `Future` | every database and network call |
+| API | widget lifecycle `initState()` / `build()` | every `StatefulWidget` |
+
+### Outside the lectures, and why
+
+| Thing | Why it is unavoidable |
+|---|---|
+| `firebase_core`, `firebase_auth`, `cloud_firestore` | The assignment requires a working database and the project needs accounts. No database was covered in the lectures. |
+| `google_sign_in` | The Google Calendar API needs an OAuth token. There is no way to call it without one. |
+| `http` | The assignment requires a real API call. |
+| `showDatePicker` / `showTimePicker` | Picking a date. Both are `async` functions returning a `Future`, so they are used exactly the way the API lecture teaches `await`. |
+| `TextField` | Text input. Lecture 1 lists text inputs as part of the framework. |
+
+### Deliberately not used
+
+`provider`, `ChangeNotifier`, `StreamBuilder`, `Stream`, `enum`,
+`Dismissible`, `SegmentedButton`, `Slider`, `ChoiceChip`, `NavigationBar`,
+`FilledButton`, `Form` / `TextFormField` / `GlobalKey`,
+`FloatingActionButton`, `CircularProgressIndicator`,
+`LinearProgressIndicator`, `Checkbox`, `SnackBar`, `switch`, `factory`
+constructors, and the `intl` package.
+
+State is handled with `setState`, lists are loaded with `await` and a
+`Future`, and the progress bar is built from `Row` + `Expanded` + `flex`.
+
 
 ---
 
@@ -109,8 +168,9 @@ Both controllers extend `ChangeNotifier`; the screens watch them with the
 
 ```
 lib/
-  main.dart                       app start, Firebase init, AuthGate
+  main.dart                       app start, Firebase init, first screen
   firebase_options.dart           Firebase keys
+  helpers.dart                    date formatting functions
   models/
     schedule_item.dart            abstract parent class
     workout.dart                  Workout model
@@ -119,33 +179,28 @@ lib/
     auth_service.dart             Firebase Authentication
     workout_repository.dart       Cloud Firestore
     google_calendar_service.dart  Google Calendar REST API
-  controllers/
-    workout_controller.dart       workout list state
-    calendar_controller.dart      calendar state
   screens/
     login_screen.dart             sign in / register
-    home_screen.dart              bottom navigation shell
-    workouts_screen.dart          list, summary, filters
+    home_screen.dart              dashboard, stats, menu
+    workouts_screen.dart          list, filters, add to calendar
     workout_form_screen.dart      add / edit a workout
     calendar_screen.dart          Google Calendar events
-    profile_screen.dart           account, stats, sign out
-  widgets/
-    workout_tile.dart             one row of the list
+    profile_screen.dart           account, totals, sign out
 ```
 
 ### How the data flows
 
 ```
-Firestore -> WorkoutRepository.watchWorkouts() -> WorkoutController -> WorkoutsScreen
-   ^                                                                        |
-   |______________  add / update / delete  _______________________________|
+initState() -> WorkoutRepository.getWorkouts()  (await)
+            -> Workout.fromMap() for each document
+            -> setState() -> build() redraws the list
 ```
 
 ```
-Connect button -> GoogleCalendarService.connect()      (OAuth token)
-               -> GoogleCalendarService.fetchEvents()  (HTTPS GET)
-               -> CalendarEvent.fromJson()
-               -> CalendarController -> CalendarScreen
+Connect button -> GoogleCalendarService.connect()    (OAuth token)
+               -> GoogleCalendarService.getEvents()  (HTTPS GET + jsonDecode)
+               -> CalendarEvent.fromMap() for each item
+               -> setState() -> build() redraws the list
 ```
 
 ---
@@ -239,5 +294,3 @@ tab and tap **Connect Google Calendar**.
 | `cloud_firestore` | The database                             |
 | `google_sign_in`  | OAuth token for the Calendar API         |
 | `http`            | The Calendar API requests                |
-| `provider`        | State management (`ChangeNotifier`)      |
-| `intl`            | Formatting dates like `Mon, 20 Dec`      |

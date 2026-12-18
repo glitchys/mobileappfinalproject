@@ -1,5 +1,5 @@
 abstract class ScheduleItem {
-  const ScheduleItem({required this.id});
+  ScheduleItem({required this.id});
 
   final String id;
 
