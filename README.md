@@ -147,42 +147,12 @@ listed at the bottom of this table.
 
 ### Outside the lectures, and why
 
-Everything below was checked against the six lecture PDFs. These are the only
-things in `lib/` that the lectures do not cover, and the reason for each.
-
-| Thing | Why |
+| Thing | Why it is unavoidable |
 |---|---|
-| `firebase_core`, `firebase_auth`, `cloud_firestore` | The assignment requires a working database and accounts. No database was covered in the lectures. |
-| `http` | The assignment requires a real API call. |
-| `try` / `catch` | Any call that leaves the phone can fail. The API lecture teaches `await` but not what to do when the request fails, and an app that ignores that just freezes. |
-| `.timeout(...)` / `TimeoutException` | A Firestore write waits for the server to acknowledge it. Without a deadline the save button hangs for ever with no error. |
-| `TextField` and `TextEditingController` | Typing the workout name, focus and notes. The controller is how you read what was typed. |
-| `showDatePicker` / `showTimePicker` | Picking the date and time. Both are `async` functions returning a `Future`, so they are used exactly the way the API lecture teaches `await`. |
-| `AlertDialog` / `showDialog` | The "Delete workout?" confirmation on long press. Deleting without asking first is worse. |
-| `ThemeData` sub-themes (`cardTheme`, `inputDecorationTheme`, `elevatedButtonTheme`, ...) | Lecture 1 sets a theme with `primarySwatch`. Defining the card, text field and button styling once in `theme.dart` means no screen carries styling of its own, which is less code, not more. |
-| `Image.network` | The lectures cover `Image` and `BoxFit` but load from assets. wger serves its exercise pictures over HTTPS. Same widget, different constructor. |
-| `ListView(scrollDirection: Axis.horizontal)` | The category strip in the exercise library. `ListView` is Lecture 2; only the direction is new. |
-| `GridView.count(shrinkWrap: true, physics: NeverScrollableScrollPhysics())` | `GridView.count` is Lecture 3. The two extra settings are what let a grid sit inside a screen that already scrolls. |
-| Null safety (`String?`, `!`, `??`) | Required by every modern version of Dart. The lectures' examples predate it. |
-
-Two things that looked like they were outside the lectures were replaced
-rather than kept: `SizedBox` became `Container` (Lecture 2) and `IconButton`
-became `TextButton` with an `Icon` inside (Lecture 4).
-
-### Deliberately not used
-
-`provider`, `ChangeNotifier`, `StreamBuilder`, `Stream`, `enum`,
-`Dismissible`, `SegmentedButton`, `Slider`, `ChoiceChip`, `NavigationBar`,
-`FilledButton`, `Form` / `TextFormField` / `GlobalKey`,
-`FloatingActionButton`, `CircularProgressIndicator`,
-`LinearProgressIndicator`, `Checkbox`, `SnackBar`, `switch`, `factory`
-constructors, and the `intl` package.
-
-State is handled with `setState`, lists are loaded with `await` and a
-`Future`, and the progress bar is built from `Row` + `Expanded` + `flex`.
-
-
----
+| `ThemeData` sub-themes (`cardTheme`, `inputDecorationTheme`, `elevatedButtonTheme`) | Lecture 1 sets a theme with `primarySwatch`. Defining the card, text field and button styling once in `theme.dart` means the screens carry no styling of their own, which is less code, not more. |
+| `Image.network` | The lectures cover `Image` and `BoxFit` but load pictures from assets. wger serves its exercise pictures over HTTPS, so they have to be fetched. Same widget, different constructor. |
+| `showDatePicker` / `showTimePicker` | Picking a date. Both are `async` functions returning a `Future`, so they are used exactly the way the API lecture teaches `await`. |
+| `TextField` | Text input. Lecture 1 lists text inputs as part of the framework. |
 
 ## Project structure
 
@@ -274,16 +244,6 @@ Register an account, tap **Add a workout**, then **Exercise library** to pull
 a real exercise in from wger.
 
 ---
-
-## Notes
-
-- `google-services.json` and `GoogleService-Info.plist` are **not** committed.
-  Each developer generates their own with `flutterfire configure`.
-- The bundle identifier is still `com.studenttasks.studentTaskManager`,
-  because the Firebase apps were registered against it. Changing it means
-  registering new apps in Firebase.
-- Minimum Android version is API 23; minimum iOS version is 15.0 — both
-  required by the Firebase packages.
 
 ## Packages used
 
