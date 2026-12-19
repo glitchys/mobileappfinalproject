@@ -3,8 +3,8 @@
 A Flutter app for planning and tracking gym sessions. You schedule a workout,
 mark it done when you finish, and see how many hours you have trained.
 Workouts are stored in **Cloud Firestore**, accounts use **Firebase
-Authentication**, and the app talks to the **Google Calendar API** so a
-planned session can be pushed into your real calendar with a reminder.
+Authentication**, and the app talks to the **wger exercise database** over
+HTTPS so you can build a session from real exercises.
 
 Final project for Mobile Application Development.
 
@@ -15,15 +15,14 @@ Final project for Mobile Application Development.
 - **Sign up / sign in** with email and password (Firebase Authentication)
 - **Plan a workout** — name, focus (chest, legs, …), notes, date and time,
   duration, intensity (light / moderate / hard)
-- **Tick a session off** when it is done, swipe left to delete
+- **Exercise library** — browse real exercises by body part from the wger
+  API and tap one to fill in the workout
+- **Tick a session off** when it is done, long press to delete
 - **Filters**: Planned, Today, Missed, Done
 - **Training summary** — planned / missed / done counts, completion bar,
   and total hours trained
-- **Google Calendar integration**
-  - see your real upcoming events inside the app
-  - send any scheduled workout to your calendar as an event lasting exactly
-    the duration you picked, with a popup reminder 60 minutes before
-- Everything syncs live: the list updates by itself when the data changes
+- **Training summary** on the home screen — planned, missed and done counts
+  with a completion bar
 
 ---
 
@@ -43,35 +42,40 @@ A workout document:
 | `name`            | string    | e.g. "Push day"                   |
 | `muscleGroup`     | string    | What the session focuses on       |
 | `notes`           | string    | Exercises, sets, weights          |
-| `scheduledFor`    | timestamp | When you plan to train (nullable) |
+| `scheduledFor`    | number    | When you plan to train, milliseconds since epoch (nullable) |
 | `durationMinutes` | number    | How long the session lasts        |
 | `intensity`       | string    | `light`, `moderate` or `hard`     |
 | `isCompleted`     | bool      | Finished or not                   |
-| `onCalendar`      | bool      | Already pushed to Google Calendar |
 
-Reads use `snapshots()`, which is a **live stream** — Firestore pushes a new
-list whenever anything changes, so there is no manual refresh anywhere.
+Reads use `get()`, which returns a `Future` — the screen awaits it in
+`initState()` and calls `setState()` with the result, exactly the pattern
+from the API lecture.
 
 Security rules are in [`firestore.rules`](firestore.rules).
 
 ---
 
-## API — Google Calendar API v3
+## API — wger exercise database
 
-A real external API over HTTPS, not a mock or a local JSON file.
+A public REST API, no key and no sign-in. Used to browse real exercises.
 
-| What                 | Request                                                        |
-|----------------------|----------------------------------------------------------------|
-| Read upcoming events | `GET https://www.googleapis.com/calendar/v3/calendars/primary/events` |
-| Create an event      | `POST https://www.googleapis.com/calendar/v3/calendars/primary/events` |
+| What                       | Request                                                      |
+|----------------------------|--------------------------------------------------------------|
+| Exercises in a category    | `GET https://wger.de/api/v2/exerciseinfo/?category=11&limit=40&format=json` |
 
-- Google Sign-In gives the app an **OAuth access token**.
-- The token goes into the `Authorization: Bearer ...` header of every request.
-- The JSON that comes back is parsed in `CalendarEvent.fromMap()`.
-- Scope requested: `https://www.googleapis.com/auth/calendar.events`
+- The response is nested: each exercise holds a `category` object, an
+  `equipment` list and a `translations` list with one entry per language.
+- `Exercise.fromMap()` walks those lists and keeps the English name
+  (`language == 2`), the category, the equipment and the first image.
+- Exercise pictures are shown with `Image.network` inside `ClipRRect` and
+  `AspectRatio`.
 
-All of it lives in
-[`lib/services/google_calendar_service.dart`](lib/services/google_calendar_service.dart).
+Lives in
+[`lib/services/exercise_service.dart`](lib/services/exercise_service.dart)
+and [`lib/models/exercise.dart`](lib/models/exercise.dart).
+
+Exercise data and images come from [wger](https://wger.de) and are licensed
+CC-BY-SA.
 
 ---
 
@@ -79,24 +83,24 @@ All of it lives in
 
 | Principle         | Where                                                                       |
 |-------------------|-----------------------------------------------------------------------------|
-| **Abstraction**   | `ScheduleItem` is an abstract class. It declares `title`, `startsAt` and `toMap()` without writing them, so it can never be created on its own. |
-| **Inheritance**   | `Workout extends ScheduleItem` and `CalendarEvent extends ScheduleItem`. Both get `id` for free. |
-| **Polymorphism**  | Both subclasses override the same three members with their own version. `Workout.title` returns its `name`; `CalendarEvent.title` is a stored field. Same name, different behaviour. |
-| **Encapsulation** | `WorkoutRepository` hides every Firestore call behind `add` / `update` / `delete`. `GoogleCalendarService` hides the HTTP requests and the access token. The screens never touch Firebase or `http` directly. |
+| **Abstraction**   | `TrainingItem` is an abstract class. It declares `title` and `subtitle` without writing them, so it can never be created on its own. |
+| **Inheritance**   | `Workout extends TrainingItem` and `Exercise extends TrainingItem`. Both get `id` for free. |
+| **Polymorphism**  | Both subclasses override the same two members their own way. `Workout.subtitle` is its muscle group; `Exercise.subtitle` joins the category and the equipment. Same name, different behaviour. |
+| **Encapsulation** | `Workout` keeps `_isCompleted` private and exposes it through `isCompleted`, `markCompleted()` and `markNotCompleted()`. `WorkoutRepository` hides every Firestore call behind `add` / `update` / `delete`, and `ExerciseService` hides the HTTP request. The screens never touch Firebase or `http` directly. |
 
-Why `ScheduleItem` is the right abstraction here: a planned workout and a
-calendar event are both *something that happens at a time and has a title*.
-That is exactly what the base class declares, which is why the Calendar screen
-and the Workouts screen can be written the same way.
+Why `TrainingItem` is the right abstraction here: a planned workout and an
+exercise from the library are both *a training thing with a name and a line
+of detail under it*. That is exactly what the parent declares, which is why
+both list screens are written the same way.
 
 | Class                   | Purpose                                                        |
 |-------------------------|-----------------------------------------------------------------|
-| `ScheduleItem`          | Abstract parent of the two data models                          |
-| `Workout`               | One session; knows `isMissed`, `isToday` and `endsAt` itself    |
-| `CalendarEvent`         | One event from the Google Calendar API                          |
+| `TrainingItem`          | Abstract parent of the two data models                          |
+| `Workout`               | One session; knows `isMissed` and `isToday` itself              |
+| `Exercise`              | One exercise from the wger API                                  |
 | `AuthService`           | Wraps Firebase Authentication                                   |
 | `WorkoutRepository`     | All Cloud Firestore reads and writes                            |
-| `GoogleCalendarService` | All Google Calendar HTTP requests                               |
+| `ExerciseService`       | All wger HTTP requests                                          |
 
 There is no state-management package. Every screen is a `StatefulWidget`
 that loads its data in `initState()` with `await`, stores it in a field, and
@@ -128,26 +132,42 @@ listed at the bottom of this table.
 | 4 | Dart functions (all four types) and fat arrow `=>` | `helpers.dart`, every screen method |
 | 4 | `setState` | all state changes in the app |
 | 4 | `final` vs `const` | model fields, constant lists |
-| OOP | `List`, `Map`, `List<Map>` | Firestore documents and the Calendar JSON |
-| OOP | abstract class + abstract method | `ScheduleItem` |
+| OOP | `List`, `Map`, `List<Map>` | Firestore documents and the wger JSON |
+| OOP | abstract class + abstract method | `TrainingItem` |
 | OOP | encapsulation (`_` private field + getter + method) | `Workout._isCompleted`, `markCompleted()` |
-| OOP | inheritance (`extends`) | `Workout` and `CalendarEvent` extend `ScheduleItem` |
+| OOP | inheritance (`extends`) | `Workout` and `Exercise` extend `TrainingItem` |
 | OOP | polymorphism (`@override`) | both subclasses override `title`, `startsAt`, `toMap()` |
 | OOP | constructors | every model and widget |
-| API | what an API is, request / response, JSON | `google_calendar_service.dart` |
-| API | `jsonDecode` | parsing the Calendar response |
+| API | what an API is, request / response, JSON | `exercise_service.dart` |
+| API | `jsonDecode` | parsing the wger response |
+| OOP | `List<Map>` | `Exercise.fromMap()` walks the nested `translations` and `equipment` lists |
+| 3 | `ClipRRect`, `AspectRatio`, `BoxFit` | exercise pictures in the library |
 | API | `async` / `await` / `Future` | every database and network call |
 | API | widget lifecycle `initState()` / `build()` | every `StatefulWidget` |
 
 ### Outside the lectures, and why
 
-| Thing | Why it is unavoidable |
+Everything below was checked against the six lecture PDFs. These are the only
+things in `lib/` that the lectures do not cover, and the reason for each.
+
+| Thing | Why |
 |---|---|
-| `firebase_core`, `firebase_auth`, `cloud_firestore` | The assignment requires a working database and the project needs accounts. No database was covered in the lectures. |
-| `google_sign_in` | The Google Calendar API needs an OAuth token. There is no way to call it without one. |
+| `firebase_core`, `firebase_auth`, `cloud_firestore` | The assignment requires a working database and accounts. No database was covered in the lectures. |
 | `http` | The assignment requires a real API call. |
-| `showDatePicker` / `showTimePicker` | Picking a date. Both are `async` functions returning a `Future`, so they are used exactly the way the API lecture teaches `await`. |
-| `TextField` | Text input. Lecture 1 lists text inputs as part of the framework. |
+| `try` / `catch` | Any call that leaves the phone can fail. The API lecture teaches `await` but not what to do when the request fails, and an app that ignores that just freezes. |
+| `.timeout(...)` / `TimeoutException` | A Firestore write waits for the server to acknowledge it. Without a deadline the save button hangs for ever with no error. |
+| `TextField` and `TextEditingController` | Typing the workout name, focus and notes. The controller is how you read what was typed. |
+| `showDatePicker` / `showTimePicker` | Picking the date and time. Both are `async` functions returning a `Future`, so they are used exactly the way the API lecture teaches `await`. |
+| `AlertDialog` / `showDialog` | The "Delete workout?" confirmation on long press. Deleting without asking first is worse. |
+| `ThemeData` sub-themes (`cardTheme`, `inputDecorationTheme`, `elevatedButtonTheme`, ...) | Lecture 1 sets a theme with `primarySwatch`. Defining the card, text field and button styling once in `theme.dart` means no screen carries styling of its own, which is less code, not more. |
+| `Image.network` | The lectures cover `Image` and `BoxFit` but load from assets. wger serves its exercise pictures over HTTPS. Same widget, different constructor. |
+| `ListView(scrollDirection: Axis.horizontal)` | The category strip in the exercise library. `ListView` is Lecture 2; only the direction is new. |
+| `GridView.count(shrinkWrap: true, physics: NeverScrollableScrollPhysics())` | `GridView.count` is Lecture 3. The two extra settings are what let a grid sit inside a screen that already scrolls. |
+| Null safety (`String?`, `!`, `??`) | Required by every modern version of Dart. The lectures' examples predate it. |
+
+Two things that looked like they were outside the lectures were replaced
+rather than kept: `SizedBox` became `Container` (Lecture 2) and `IconButton`
+became `TextButton` with an `Icon` inside (Lecture 4).
 
 ### Deliberately not used
 
@@ -171,20 +191,21 @@ lib/
   main.dart                       app start, Firebase init, first screen
   firebase_options.dart           Firebase keys
   helpers.dart                    date formatting functions
+  theme.dart                      colours and widget styling, defined once
   models/
-    schedule_item.dart            abstract parent class
+    training_item.dart            abstract parent class
     workout.dart                  Workout model
-    calendar_event.dart           Google Calendar event model
+    exercise.dart                 wger exercise model
   services/
     auth_service.dart             Firebase Authentication
     workout_repository.dart       Cloud Firestore
-    google_calendar_service.dart  Google Calendar REST API
+    exercise_service.dart         wger exercise REST API
   screens/
     login_screen.dart             sign in / register
     home_screen.dart              dashboard, stats, menu
-    workouts_screen.dart          list, filters, add to calendar
+    workouts_screen.dart          list, filters, complete, delete
     workout_form_screen.dart      add / edit a workout
-    calendar_screen.dart          Google Calendar events
+    exercise_browse_screen.dart   browse exercises from wger
     profile_screen.dart           account, totals, sign out
 ```
 
@@ -197,10 +218,10 @@ initState() -> WorkoutRepository.getWorkouts()  (await)
 ```
 
 ```
-Connect button -> GoogleCalendarService.connect()    (OAuth token)
-               -> GoogleCalendarService.getEvents()  (HTTPS GET + jsonDecode)
-               -> CalendarEvent.fromMap() for each item
-               -> setState() -> build() redraws the list
+Exercise library -> ExerciseService.getExercises()  (HTTPS GET + jsonDecode)
+                 -> Exercise.fromMap() for each result
+                 -> setState() -> build() redraws the list
+                 -> Navigator.pop(context, exercise) fills the form
 ```
 
 ---
@@ -243,35 +264,14 @@ Pick your project and select **android** and **ios**. This writes
 > `firebase_options.dart` is committed, so the app already points at the
 > project it was built against. Run the command above to point it at yours.
 
-### 5. Turn on the Google Calendar API
-
-1. Open <https://console.cloud.google.com> and choose the **same project**.
-2. **APIs & Services → Library →** search **Google Calendar API** → **Enable**.
-3. **APIs & Services → OAuth consent screen →** fill it in and add your own
-   Google account under **Test users**.
-
-**Android** — Google Sign-In needs your signing fingerprint:
-
-```bash
-cd android && ./gradlew signingReport
-```
-
-Copy the debug **SHA-1** into Firebase Console → Project settings → your
-Android app → **Add fingerprint**, then download `google-services.json` again.
-
-**iOS** — `Info.plist` needs the OAuth client. Both keys are already set in
-this repo (`GIDClientID` and the `CFBundleURLSchemes` entry). If you switch to
-your own Firebase project, copy `CLIENT_ID` and `REVERSED_CLIENT_ID` out of
-your new `GoogleService-Info.plist` and replace them.
-
-### 6. Run
+### 5. Run
 
 ```bash
 flutter run
 ```
 
-Register an account, add a workout with a date, then open the **Calendar**
-tab and tap **Connect Google Calendar**.
+Register an account, tap **Add a workout**, then **Exercise library** to pull
+a real exercise in from wger.
 
 ---
 
@@ -281,7 +281,7 @@ tab and tap **Connect Google Calendar**.
   Each developer generates their own with `flutterfire configure`.
 - The bundle identifier is still `com.studenttasks.studentTaskManager`,
   because the Firebase apps were registered against it. Changing it means
-  registering new apps in Firebase and redoing the Google Sign-In setup.
+  registering new apps in Firebase.
 - Minimum Android version is API 23; minimum iOS version is 15.0 — both
   required by the Firebase packages.
 
@@ -292,5 +292,4 @@ tab and tap **Connect Google Calendar**.
 | `firebase_core`   | Starts the Firebase SDK                  |
 | `firebase_auth`   | Email/password accounts                  |
 | `cloud_firestore` | The database                             |
-| `google_sign_in`  | OAuth token for the Calendar API         |
-| `http`            | The Calendar API requests                |
+| `http`            | The wger API requests                    |

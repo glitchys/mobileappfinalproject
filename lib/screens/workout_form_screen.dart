@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 import '../helpers.dart';
+import '../models/exercise.dart';
 import '../models/workout.dart';
 import '../services/auth_service.dart';
 import '../services/workout_repository.dart';
+import 'exercise_browse_screen.dart';
 
 const List<int> durationOptions = [30, 45, 60, 90];
 
@@ -43,6 +47,20 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
       durationMinutes = existing.durationMinutes;
       intensity = existing.intensity;
     }
+  }
+
+  Future<void> pickExercise() async {
+    Exercise? picked = await Navigator.push<Exercise>(
+      context,
+      MaterialPageRoute(builder: (context) => ExerciseBrowseScreen()),
+    );
+
+    if (picked == null) return;
+
+    setState(() {
+      nameController.text = picked.name;
+      muscleGroupController.text = picked.category;
+    });
   }
 
   Future<void> pickDateAndTime() async {
@@ -97,7 +115,6 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
       durationMinutes: durationMinutes,
       intensity: intensity,
       isCompleted: isEditing ? widget.workout!.isCompleted : false,
-      onCalendar: isEditing ? widget.workout!.onCalendar : false,
     );
 
     if (repository.userId.isEmpty) {
@@ -128,8 +145,6 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(isEditing ? 'Edit workout' : 'New workout'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
       ),
       body: SafeArea(
         child: ListView(
@@ -140,41 +155,43 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
               decoration: InputDecoration(
                 labelText: 'Workout name',
                 hintText: 'Push day',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
               ),
             ),
-            SizedBox(height: 14),
+            Container(height: 12),
 
             TextField(
               controller: muscleGroupController,
               decoration: InputDecoration(
                 labelText: 'Focus',
                 hintText: 'Chest and triceps',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
               ),
             ),
-            SizedBox(height: 14),
+            Container(height: 12),
 
             TextField(
               controller: notesController,
-              maxLines: 3,
+              maxLines: 2,
               decoration: InputDecoration(
                 labelText: 'Notes',
                 hintText: 'Exercises, sets, weights',
-                border: OutlineInputBorder(),
-                filled: true,
-                fillColor: Colors.white,
               ),
             ),
-            SizedBox(height: 14),
+            Container(height: 12),
 
             Card(
               child: ListTile(
-                leading: Icon(Icons.event, color: Colors.green),
+                leading: Icon(Icons.fitness_center, color: brandGreen),
+                title: Text('Exercise library'),
+                subtitle: Text('Pick a real exercise from wger'),
+                trailing: Icon(Icons.search),
+                onTap: pickExercise,
+              ),
+            ),
+            Container(height: 12),
+
+            Card(
+              child: ListTile(
+                leading: Icon(Icons.event, color: brandGreen),
                 title: Text('Scheduled for'),
                 subtitle: Text(
                   scheduledFor == null
@@ -185,15 +202,11 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
                 onTap: pickDateAndTime,
               ),
             ),
-            SizedBox(height: 18),
-
-            Text('Duration', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 8),
+            
+            buildLabel('Duration'),
             buildDurationRow(),
-            SizedBox(height: 18),
-
-            Text('Intensity', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 8),
+            
+            buildLabel('Intensity'),
             buildIntensityRow(),
 
             if (message.isNotEmpty)
@@ -202,19 +215,15 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
                 child: Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.red),
+                  style: TextStyle(color: missedRed),
                 ),
               ),
 
-            SizedBox(height: 24),
-            SizedBox(
-              height: 50,
+            Container(height: 28),
+            Container(
+              height: 52,
               child: ElevatedButton(
                 onPressed: isSaving ? null : save,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
-                  foregroundColor: Colors.white,
-                ),
                 child: Text(
                   isSaving
                       ? 'Saving...'
@@ -224,6 +233,21 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget buildLabel(String text) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(2, 18, 2, 10),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          color: softGrey,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.8,
         ),
       ),
     );
@@ -242,11 +266,7 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
             padding: EdgeInsets.symmetric(horizontal: 3),
             child: ElevatedButton(
               onPressed: () => setState(() => durationMinutes = option),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: selected ? Colors.green : Colors.white,
-                foregroundColor: selected ? Colors.white : Colors.black54,
-                padding: EdgeInsets.symmetric(vertical: 12),
-              ),
+              style: chipStyle(selected),
               child: Text('$option min', style: TextStyle(fontSize: 12)),
             ),
           ),
@@ -270,11 +290,7 @@ class WorkoutFormScreenState extends State<WorkoutFormScreen> {
             padding: EdgeInsets.symmetric(horizontal: 3),
             child: ElevatedButton(
               onPressed: () => setState(() => intensity = option),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: selected ? Colors.green : Colors.white,
-                foregroundColor: selected ? Colors.white : Colors.black54,
-                padding: EdgeInsets.symmetric(vertical: 12),
-              ),
+              style: chipStyle(selected),
               child: Text(option, style: TextStyle(fontSize: 12)),
             ),
           ),

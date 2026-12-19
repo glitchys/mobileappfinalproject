@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 import '../models/workout.dart';
 import '../services/auth_service.dart';
-import '../services/google_calendar_service.dart';
 import '../services/workout_repository.dart';
 import 'login_screen.dart';
 
@@ -71,8 +72,6 @@ class ProfileScreenState extends State<ProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Profile'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
       ),
       body: SafeArea(
         child: ListView(
@@ -86,12 +85,12 @@ class ProfileScreenState extends State<ProfileScreen> {
                     Container(
                       padding: EdgeInsets.all(14),
                       decoration: BoxDecoration(
-                        color: Colors.green.shade100,
+                        color: greenTint,
                         borderRadius: BorderRadius.circular(40),
                       ),
-                      child: Icon(Icons.person, color: Colors.green, size: 28),
+                      child: Icon(Icons.person, color: brandGreen, size: 28),
                     ),
-                    SizedBox(width: 14),
+                    Container(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -105,7 +104,7 @@ class ProfileScreenState extends State<ProfileScreen> {
                           ),
                           Text(
                             AuthService.getUserEmail(),
-                            style: TextStyle(color: Colors.grey),
+                            style: TextStyle(color: softGrey),
                           ),
                         ],
                       ),
@@ -114,10 +113,10 @@ class ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
             ),
-            SizedBox(height: 18),
+            Container(height: 18),
 
             Text('Totals', style: TextStyle(fontWeight: FontWeight.bold)),
-            SizedBox(height: 8),
+            Container(height: 8),
             Card(
               child: Column(
                 children: [
@@ -150,44 +149,17 @@ class ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-            SizedBox(height: 18),
+            Container(height: 18),
 
-            Text(
-              'Google Calendar',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            SizedBox(height: 8),
-            Card(
-              child: ListTile(
-                leading: Icon(
-                  GoogleCalendarService.isConnected()
-                      ? Icons.cloud_done
-                      : Icons.cloud_off,
-                  color: GoogleCalendarService.isConnected()
-                      ? Colors.green
-                      : Colors.grey,
-                ),
-                title: Text(
-                  GoogleCalendarService.isConnected()
-                      ? 'Connected'
-                      : 'Not connected',
-                ),
-                subtitle: Text(
-                  GoogleCalendarService.isConnected()
-                      ? GoogleCalendarService.getEmail()
-                      : 'Connect from the Calendar screen',
-                ),
-              ),
-            ),
-            SizedBox(height: 24),
+            Container(height: 24),
 
-            SizedBox(
+            Container(
               height: 50,
               child: ElevatedButton(
                 onPressed: signOut,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.red.shade50,
-                  foregroundColor: Colors.red,
+                  backgroundColor: redTint,
+                  foregroundColor: missedRed,
                 ),
                 child: Text('Sign out', style: TextStyle(fontSize: 16)),
               ),

@@ -6,3 +6,4 @@ linter:
     prefer_initializing_formals: false
     prefer_null_aware_operators: false
     use_key_in_widget_constructors: false
+    sized_box_for_whitespace: false

@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 import '../services/auth_service.dart';
 import 'home_screen.dart';
 
@@ -70,12 +72,12 @@ class LoginScreenState extends State<LoginScreen> {
         child: ListView(
           padding: EdgeInsets.all(24),
           children: [
-            SizedBox(height: 40),
+            Container(height: 40),
             Center(
               child: Container(
                 padding: EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.green,
+                  color: brandGreen,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Icon(
@@ -85,23 +87,23 @@ class LoginScreenState extends State<LoginScreen> {
                 ),
               ),
             ),
-            SizedBox(height: 24),
+            Container(height: 24),
             Center(
               child: Text(
                 isLoginMode ? 'Welcome back' : 'Create your account',
                 style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
               ),
             ),
-            SizedBox(height: 8),
+            Container(height: 8),
             Center(
               child: Text(
                 isLoginMode
                     ? 'Sign in to see your workouts'
                     : 'Start tracking your training',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: softGrey),
               ),
             ),
-            SizedBox(height: 28),
+            Container(height: 28),
 
             if (!isLoginMode)
               Padding(
@@ -128,7 +130,7 @@ class LoginScreenState extends State<LoginScreen> {
                 fillColor: Colors.white,
               ),
             ),
-            SizedBox(height: 14),
+            Container(height: 14),
 
             TextField(
               controller: passwordController,
@@ -148,19 +150,15 @@ class LoginScreenState extends State<LoginScreen> {
                 child: Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.red),
+                  style: TextStyle(color: missedRed),
                 ),
               ),
 
-            SizedBox(height: 22),
-            SizedBox(
+            Container(height: 22),
+            Container(
               height: 50,
               child: ElevatedButton(
                 onPressed: isBusy ? null : submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green,
-                  foregroundColor: Colors.white,
-                ),
                 child: Text(
                   isBusy
                       ? 'Please wait...'

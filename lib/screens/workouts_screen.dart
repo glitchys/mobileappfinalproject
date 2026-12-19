@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 import '../helpers.dart';
 import '../models/workout.dart';
 import '../services/auth_service.dart';
-import '../services/google_calendar_service.dart';
 import '../services/workout_repository.dart';
 import 'workout_form_screen.dart';
 
@@ -138,44 +139,11 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
     }
   }
 
-  Future<void> sendToCalendar(Workout workout) async {
-    if (!GoogleCalendarService.isConnected()) {
-      setState(() => message = 'Connect Google Calendar first.');
-      return;
-    }
-
-    setState(() => message = 'Sending to Google Calendar...');
-
-    try {
-      await GoogleCalendarService.addWorkout(workout);
-
-      Workout updated = Workout(
-        id: workout.id,
-        name: workout.name,
-        muscleGroup: workout.muscleGroup,
-        notes: workout.notes,
-        scheduledFor: workout.scheduledFor,
-        durationMinutes: workout.durationMinutes,
-        intensity: workout.intensity,
-        isCompleted: workout.isCompleted,
-        onCalendar: true,
-      );
-      await repository.updateWorkout(updated);
-
-      setState(() => message = 'Added to your Google Calendar.');
-      loadWorkouts();
-    } catch (error) {
-      setState(() => message = 'Could not add the event.\n$error');
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: Text('My Workouts'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
       ),
       body: SafeArea(
         child: Column(
@@ -186,7 +154,7 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
                 width: double.infinity,
                 margin: EdgeInsets.symmetric(horizontal: 12),
                 padding: EdgeInsets.all(10),
-                color: Colors.yellow.shade100,
+                color: noticeTint,
                 child: Text(message, textAlign: TextAlign.center),
               ),
             Expanded(child: buildList()),
@@ -210,11 +178,7 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
             padding: EdgeInsets.symmetric(horizontal: 3),
             child: ElevatedButton(
               onPressed: () => setState(() => selectedFilter = option),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: selected ? Colors.green : Colors.white,
-                foregroundColor: selected ? Colors.white : Colors.black54,
-                padding: EdgeInsets.symmetric(vertical: 12),
-              ),
+              style: chipStyle(selected),
               child: Text(option, style: TextStyle(fontSize: 12)),
             ),
           ),
@@ -240,8 +204,11 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
         child: Padding(
           padding: EdgeInsets.all(24),
           child: Text(
-            'No workouts in "$selectedFilter".',
-            style: TextStyle(color: Colors.grey),
+            workouts.isEmpty
+                ? 'Nothing saved yet. Add a workout below.'
+                : 'No workouts in "$selectedFilter".',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: softGrey),
           ),
         ),
       );
@@ -259,30 +226,30 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
   }
 
   Widget buildWorkoutCard(Workout workout) {
-    Color sideColor = Colors.blue;
-    if (workout.isCompleted) sideColor = Colors.green;
-    if (workout.isMissed) sideColor = Colors.red;
+    Color sideColor = plannedBlue;
+    if (workout.isCompleted) sideColor = brandGreen;
+    if (workout.isMissed) sideColor = missedRed;
 
     return Card(
       margin: EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
         children: [
-          Container(width: 6, color: sideColor),
-          Expanded(
+          Padding(
+            padding: EdgeInsets.only(left: 6),
             child: ListTile(
               leading: Icon(
                 workout.isCompleted
                     ? Icons.check_circle
                     : Icons.radio_button_unchecked,
-                color: workout.isCompleted ? Colors.green : Colors.grey,
+                color: workout.isCompleted ? brandGreen : softGrey,
                 size: 30,
               ),
               title: Text(
                 workout.name,
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: workout.isCompleted ? Colors.grey : Colors.black,
+                  color: workout.isCompleted ? softGrey : brandDark,
                 ),
               ),
               subtitle: Text(buildSubtitle(workout)),
@@ -291,42 +258,50 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
               onLongPress: () => confirmDelete(workout),
             ),
           ),
+          Positioned(
+            left: 0,
+            top: 12,
+            bottom: 12,
+            width: 5,
+            child: Container(
+              decoration: BoxDecoration(
+                color: sideColor,
+                borderRadius: BorderRadius.horizontal(
+                  right: Radius.circular(4),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
 
   String buildSubtitle(Workout workout) {
-    String line = '';
+    String top = '';
 
     if (workout.muscleGroup.isNotEmpty) {
-      line = '${workout.muscleGroup}  •  ';
+      top = workout.muscleGroup;
     }
 
     if (workout.scheduledFor != null) {
-      line = '$line${formatDateTime(workout.scheduledFor!)}  •  ';
+      String when = formatDateTime(workout.scheduledFor!);
+      top = top.isEmpty ? when : '$top  •  $when';
     }
 
-    line = '$line${workout.durationMinutes} min  •  ${workout.intensity}';
+    if (workout.isMissed) {
+      top = top.isEmpty ? 'Missed' : 'Missed  •  $top';
+    }
 
-    if (workout.isMissed) line = 'MISSED  •  $line';
+    String bottom = '${workout.durationMinutes} min  •  ${workout.intensity}';
 
-    return line;
+    return top.isEmpty ? bottom : '$top\n$bottom';
   }
 
   Widget buildTrailing(Workout workout) {
-    if (workout.onCalendar) {
-      return Icon(Icons.event_available, color: Colors.green);
-    }
-    if (workout.scheduledFor == null || workout.isCompleted) {
-      return IconButton(
-        icon: Icon(Icons.edit, color: Colors.grey),
-        onPressed: () => openForm(workout),
-      );
-    }
-    return IconButton(
-      icon: Icon(Icons.calendar_month, color: Colors.green),
-      onPressed: () => sendToCalendar(workout),
+    return TextButton(
+      onPressed: () => openForm(workout),
+      child: Icon(Icons.edit, color: softGrey),
     );
   }
 
@@ -334,14 +309,10 @@ class WorkoutsScreenState extends State<WorkoutsScreen> {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(12),
-      child: SizedBox(
+      child: Container(
         height: 50,
         child: ElevatedButton(
           onPressed: () => openForm(null),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Colors.green,
-            foregroundColor: Colors.white,
-          ),
           child: Text('Add a workout', style: TextStyle(fontSize: 16)),
         ),
       ),

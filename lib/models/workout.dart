@@ -1,8 +1,8 @@
-import 'schedule_item.dart';
+import 'training_item.dart';
 
 const List<String> intensityOptions = ['Light', 'Moderate', 'Hard'];
 
-class Workout extends ScheduleItem {
+class Workout extends TrainingItem {
   Workout({
     required String id,
     required this.name,
@@ -12,7 +12,6 @@ class Workout extends ScheduleItem {
     required this.durationMinutes,
     required this.intensity,
     required bool isCompleted,
-    required this.onCalendar,
   })  : _isCompleted = isCompleted,
         super(id: id);
 
@@ -22,7 +21,6 @@ class Workout extends ScheduleItem {
   final DateTime? scheduledFor;
   final int durationMinutes;
   final String intensity;
-  final bool onCalendar;
 
   bool _isCompleted;
 
@@ -40,7 +38,7 @@ class Workout extends ScheduleItem {
   String get title => name;
 
   @override
-  DateTime? get startsAt => scheduledFor;
+  String get subtitle => muscleGroup.isEmpty ? intensity : muscleGroup;
 
   bool get isMissed {
     if (_isCompleted) return false;
@@ -56,7 +54,6 @@ class Workout extends ScheduleItem {
         scheduledFor!.day == now.day;
   }
 
-  @override
   Map<String, dynamic> toMap() {
     return {
       'name': name,
@@ -67,13 +64,12 @@ class Workout extends ScheduleItem {
       'durationMinutes': durationMinutes,
       'intensity': intensity,
       'isCompleted': _isCompleted,
-      'onCalendar': onCalendar,
     };
   }
 
   static Workout fromMap(String id, Map<String, dynamic> data) {
     DateTime? scheduled;
-    if (data['scheduledFor'] != null) {
+    if (data['scheduledFor'] is int) {
       scheduled = DateTime.fromMillisecondsSinceEpoch(data['scheduledFor']);
     }
 
@@ -86,7 +82,6 @@ class Workout extends ScheduleItem {
       durationMinutes: data['durationMinutes'] ?? 60,
       intensity: data['intensity'] ?? 'Moderate',
       isCompleted: data['isCompleted'] ?? false,
-      onCalendar: data['onCalendar'] ?? false,
     );
   }
 }

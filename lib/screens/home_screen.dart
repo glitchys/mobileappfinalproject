@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../theme.dart';
+
 import '../models/workout.dart';
 import '../services/auth_service.dart';
 import '../services/workout_repository.dart';
-import 'calendar_screen.dart';
 import 'profile_screen.dart';
 import 'workouts_screen.dart';
 
@@ -98,12 +99,10 @@ class HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text('Workout Logger'),
-        backgroundColor: Colors.green,
-        foregroundColor: Colors.white,
         actions: [
-          IconButton(
-            icon: Icon(Icons.refresh),
+          TextButton(
             onPressed: loadWorkouts,
+            child: Icon(Icons.refresh, color: brandDark),
           ),
         ],
       ),
@@ -112,27 +111,21 @@ class HomeScreenState extends State<HomeScreen> {
           padding: EdgeInsets.all(16),
           children: [
             buildGreeting(),
-            SizedBox(height: 16),
+            Container(height: 16),
             buildProgressCard(),
-            SizedBox(height: 16),
+            Container(height: 16),
             Text(
               'Your numbers',
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            SizedBox(height: 10),
+            Container(height: 10),
             buildStatsGrid(),
-            SizedBox(height: 20),
+            Container(height: 20),
             buildMenuButton(
               Icons.list_alt,
               'My Workouts',
               'Plan, edit and tick off sessions',
               WorkoutsScreen(),
-            ),
-            buildMenuButton(
-              Icons.calendar_month,
-              'Google Calendar',
-              'See your events and sync workouts',
-              CalendarScreen(),
             ),
             buildMenuButton(
               Icons.person,
@@ -146,7 +139,7 @@ class HomeScreenState extends State<HomeScreen> {
                 child: Text(
                   message,
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.red),
+                  style: TextStyle(color: missedRed),
                 ),
               ),
           ],
@@ -162,12 +155,12 @@ class HomeScreenState extends State<HomeScreen> {
         Container(
           padding: EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: Colors.green,
+            color: brandGreen,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Icon(Icons.fitness_center, color: Colors.white),
         ),
-        SizedBox(width: 12),
+        Container(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -179,8 +172,10 @@ class HomeScreenState extends State<HomeScreen> {
               Text(
                 isLoading
                     ? 'Loading your workouts...'
-                    : '${workouts.length} workouts saved',
-                style: TextStyle(color: Colors.grey),
+                    : workouts.length == 1
+                        ? '1 workout saved'
+                        : '${workouts.length} workouts saved',
+                style: TextStyle(color: softGrey),
               ),
             ],
           ),
@@ -208,18 +203,18 @@ class HomeScreenState extends State<HomeScreen> {
                 Text('$percent%'),
               ],
             ),
-            SizedBox(height: 10),
+            Container(height: 10),
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: Row(
                 children: [
                   Expanded(
                     flex: percent,
-                    child: Container(height: 14, color: Colors.green),
+                    child: Container(height: 14, color: brandGreen),
                   ),
                   Expanded(
                     flex: 100 - percent,
-                    child: Container(height: 14, color: Colors.grey.shade300),
+                    child: Container(height: 14, color: lineGrey),
                   ),
                 ],
               ),
@@ -239,13 +234,13 @@ class HomeScreenState extends State<HomeScreen> {
       mainAxisSpacing: 12,
       childAspectRatio: 1.9,
       children: [
-        buildStatCard('Planned', '${countPlanned()}', Colors.blue),
-        buildStatCard('Missed', '${countMissed()}', Colors.red),
-        buildStatCard('Done', '${countDone()}', Colors.green),
+        buildStatCard('Planned', '${countPlanned()}', plannedBlue),
+        buildStatCard('Missed', '${countMissed()}', missedRed),
+        buildStatCard('Done', '${countDone()}', brandGreen),
         buildStatCard(
           'Hours',
           (totalMinutes() / 60).toStringAsFixed(1),
-          Colors.orange,
+          amber,
         ),
       ],
     );
@@ -253,13 +248,22 @@ class HomeScreenState extends State<HomeScreen> {
 
   Widget buildStatCard(String label, String value, Color color) {
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
           Positioned(
-            top: 0,
+            top: 12,
             left: 0,
-            bottom: 0,
-            child: Container(width: 6, color: color),
+            bottom: 12,
+            child: Container(
+              width: 5,
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.horizontal(
+                  right: Radius.circular(4),
+                ),
+              ),
+            ),
           ),
           Padding(
             padding: EdgeInsets.fromLTRB(20, 12, 12, 12),
@@ -275,7 +279,7 @@ class HomeScreenState extends State<HomeScreen> {
                     color: color,
                   ),
                 ),
-                Text(label, style: TextStyle(color: Colors.grey)),
+                Text(label, style: TextStyle(color: softGrey)),
               ],
             ),
           ),
@@ -292,7 +296,7 @@ class HomeScreenState extends State<HomeScreen> {
   ) {
     return Card(
       child: ListTile(
-        leading: Icon(icon, color: Colors.green, size: 30),
+        leading: Icon(icon, color: brandGreen, size: 30),
         title: Text(title, style: TextStyle(fontWeight: FontWeight.bold)),
         subtitle: Text(subtitle),
         trailing: Icon(Icons.chevron_right),
