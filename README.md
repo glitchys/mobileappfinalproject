@@ -191,12 +191,22 @@ dart pub global activate flutterfire_cli
 flutterfire configure
 ```
 
-Pick your project and select **android** and **ios**. This writes
-`lib/firebase_options.dart`, `android/app/google-services.json` and
-`ios/Runner/GoogleService-Info.plist`.
+Pick your project and select **android** and **ios**. This writes the three
+files the app needs:
 
-> `firebase_options.dart` is committed, so the app already points at the
-> project it was built against. Run the command above to point it at yours.
+| File | What it is |
+|---|---|
+| `lib/firebase_options.dart` | Project id, app ids and API keys, in Dart |
+| `android/app/google-services.json` | The same thing for Android |
+| `ios/Runner/GoogleService-Info.plist` | The same thing for iOS |
+
+**None of the three is in this repository.** They are listed in
+`.gitignore`, because the assignment says not to commit credentials. The
+project will not compile until you run the command above — it is the one
+required step.
+
+`lib/firebase_options.example.dart` is committed instead, so you can see
+exactly which values are expected before you generate your own.
 
 ### 5. Run
 
