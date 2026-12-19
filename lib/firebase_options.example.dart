@@ -14,19 +14,19 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDzCu20K8dJVCTuL0Po9MJo7AnvYWYoB8A',
-    appId: '1:405826060948:android:8b872c68839abcd472ea81',
-    messagingSenderId: '405826060948',
-    projectId: 'flutterfinalproj-8b483',
-    storageBucket: 'flutterfinalproj-8b483.firebasestorage.app',
+    apiKey: 'YOUR_ANDROID_API_KEY',
+    appId: 'YOUR_ANDROID_APP_ID',
+    messagingSenderId: 'YOUR_SENDER_ID',
+    projectId: 'YOUR_PROJECT_ID',
+    storageBucket: 'YOUR_PROJECT_ID.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyAKycJiAut_eEScOqoPQDnZv6Fj2aqIMtw',
-    appId: '1:405826060948:ios:1d02a8c15d5b956d72ea81',
-    messagingSenderId: '405826060948',
-    projectId: 'flutterfinalproj-8b483',
-    storageBucket: 'flutterfinalproj-8b483.firebasestorage.app',
+    apiKey: 'YOUR_IOS_API_KEY',
+    appId: 'YOUR_IOS_APP_ID',
+    messagingSenderId: 'YOUR_SENDER_ID',
+    projectId: 'YOUR_PROJECT_ID',
+    storageBucket: 'YOUR_PROJECT_ID.firebasestorage.app',
     iosBundleId: 'com.studenttasks.studentTaskManager',
   );
 }
