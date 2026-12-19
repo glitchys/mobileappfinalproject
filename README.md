@@ -109,42 +109,6 @@ API lecture.
 
 ---
 
-## Where each lecture is used
-
-Everything in `lib/` comes from the course lectures, with the exceptions
-listed at the bottom of this table.
-
-| Lecture | Topic | Used in |
-|---|---|---|
-| 1 | `MaterialApp`, `Scaffold`, `AppBar`, `Center`, `Text`, pubspec | every screen |
-| 2 | `Container`, `SafeArea`, padding / margin, `EdgeInsets` | every screen |
-| 2 | `Row`, `Column`, `mainAxisAlignment`, `crossAxisAlignment` | every screen |
-| 2 | `Expanded` and `flex` | the progress bar on the Home screen, filter buttons |
-| 2 | `ListView` | workout list, event list, forms |
-| 2 | `ListTile` (leading / title / subtitle / trailing / onTap / onLongPress) | workout cards, menu, profile rows |
-| 3 | `Card` | every list item and panel |
-| 3 | `ClipRRect` | rounding the progress bar |
-| 3 | `GridView.count` | the four stat tiles on the Home screen |
-| 3 | `Stack` + `Positioned` | the coloured stripe on each stat tile |
-| 4 | ternary operator `? :` | selected buttons, completed styling, every conditional label |
-| 4 | `ElevatedButton`, `TextButton` | all buttons |
-| 4 | `Navigator.push`, `Navigator.pop`, `MaterialPageRoute` | moving between all screens |
-| 4 | Dart functions (all four types) and fat arrow `=>` | `helpers.dart`, every screen method |
-| 4 | `setState` | all state changes in the app |
-| 4 | `final` vs `const` | model fields, constant lists |
-| OOP | `List`, `Map`, `List<Map>` | Firestore documents and the wger JSON |
-| OOP | abstract class + abstract method | `TrainingItem` |
-| OOP | encapsulation (`_` private field + getter + method) | `Workout._isCompleted`, `markCompleted()` |
-| OOP | inheritance (`extends`) | `Workout` and `Exercise` extend `TrainingItem` |
-| OOP | polymorphism (`@override`) | both subclasses override `title`, `startsAt`, `toMap()` |
-| OOP | constructors | every model and widget |
-| API | what an API is, request / response, JSON | `exercise_service.dart` |
-| API | `jsonDecode` | parsing the wger response |
-| OOP | `List<Map>` | `Exercise.fromMap()` walks the nested `translations` and `equipment` lists |
-| 3 | `ClipRRect`, `AspectRatio`, `BoxFit` | exercise pictures in the library |
-| API | `async` / `await` / `Future` | every database and network call |
-| API | widget lifecycle `initState()` / `build()` | every `StatefulWidget` |
-
 ### Outside the lectures, and why
 
 | Thing | Why it is unavoidable |
